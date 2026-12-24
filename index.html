@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Snow Fight Online V2</title>
+<title>Snow Fight Online V2_1</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1333;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;color:#fff}
 canvas{display:block;touch-action:none}
@@ -18,7 +18,7 @@ input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px;m
 table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:40px;font-weight:900;letter-spacing:8px}button:disabled{opacity:.45}[hidden]{display:none!important}</style></head><body>
 <div id="hud"><span id="h"></span><div id="al"><i></i></div></div><div id="msg"></div><div id="st"><i></i></div><button id="bh">⛏️ Dig</button>
 <div class="o" id="m"><div class="card">
-<div id="menu"><h1>❄️ Snow Fight Online</h1><input id="n0" placeholder="Your name" maxlength="14"><p><button id="mk">Create room</button></p><p>or join a friend</p><input id="rc" placeholder="4-digit room code" inputmode="numeric" maxlength="4"><p><button id="jn">Join</button></p><p id="err" style="color:#c62828"></p></div>
+<div id="menu"><h1>❄️ Snow Fight Online</h1><p id="inv2" hidden></p><input id="n0" placeholder="Your name" maxlength="14"><div id="make"><p><button id="mk">Create room</button></p><p>or join a friend</p></div><input id="rc" placeholder="4-digit room code" inputmode="numeric" maxlength="4"><p><button id="jn">Join</button></p><p id="own" hidden style="text-decoration:underline;font-size:14px">Create my own room instead</p><p id="err" style="color:#c62828"></p></div>
 <div id="lobby" hidden><h1>Room</h1><div id="code"></div><button id="inv">📤 Invite friends</button><ul id="list"></ul><div class="row" id="tm"><button data-v="2" class="on">2 min</button><button data-v="3">3 min</button><button data-v="5">5 min</button></div><p id="wait"></p><button id="start">Start</button></div>
 <div id="board" hidden><h1>🏆 Scoreboard</h1><table><thead><tr><th>Rank</th><th>Name</th><th>Hits</th><th>Got hit</th><th>Gifts</th></tr></thead><tbody id="rows"></tbody></table><p id="bw"></p><button id="again">Play again</button></div>
 </div></div>
@@ -171,7 +171,8 @@ $('jn').onclick=()=>{if(!$('n0').value.trim()){$('err').textContent='Enter your 
 $('tm').onclick=e=>{const b=e.target.closest('button');if(!b||!isHost)return;[...$('tm').children].forEach(q=>q.classList.toggle('on',q===b));mins=+b.dataset.v};
 $('start').onclick=startGame;$('again').onclick=()=>{phase='lobby';refreshLobby()};
 $('inv').onclick=()=>{const url=location.origin+location.pathname+'?room='+$('code').textContent,text='Snow Fight! Room '+$('code').textContent;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard?.writeText(url).then(()=>$('inv').textContent='Link copied ✓')};
-const q=new URLSearchParams(location.search).get('room');if(/^\d{4}$/.test(q||''))$('rc').value=q;
+const q=new URLSearchParams(location.search).get('room');if(/^\d{4}$/.test(q||'')){$('rc').value=q;$('rc').hidden=$('make').hidden=true;$('inv2').hidden=$('own').hidden=false;$('inv2').textContent='🎉 You are invited to room '+q;$('jn').textContent='Join game'}
+$('own').onclick=()=>{$('rc').value='';$('rc').hidden=$('make').hidden=false;$('inv2').hidden=$('own').hidden=true;$('jn').textContent='Join'};
 $('bh').addEventListener('pointerdown',e=>{e.stopPropagation();if(!me)return;if(me.has){if(isHost)fireFor(P.find(p=>p.id===0));else hostConn.send({t:'fire'})}else digging=true});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>$('bh').addEventListener(n,()=>digging=false));
 function frame(now){const dt=Math.min(.05,(now-T)/1000||0);T=now;const t=now/1000;
