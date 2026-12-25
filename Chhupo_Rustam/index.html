@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chhupo Rustam</title>
+<meta name="description" content="A party word game for 3 to 12 friends, in English or Gujarati. Play online from anywhere, or pass one phone around.">
+<meta property="og:title" content="Chhupo Rustam">
+<meta property="og:description" content="Tap to join the game. No account needed.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; worker-src blob:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#b80f3a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%23ffc52e'/%3E%3Cpath d='M10 46c18-14 38-9 50 2 12-11 32-16 50-2 0 31-32 45-50 18C42 91 10 77 10 46Z' fill='%233a0716'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@600;800&family=Hind+Vadodara:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--red:#b80f3a;--deep:#8a0629;--gold:#ffc52e;--ink:#3a0716;--paper:#fff4dc}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red) radial-gradient(#d43a5e 2px,transparent 2.6px) 0 0/26px 26px;color:#fff;font:17px/1.5 'Hind Vadodara','Noto Sans Gujarati',sans-serif;overflow-x:clip}
+#app{max-width:620px;min-height:100%;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
+h1,h2,button,.word,.big{font-family:'Baloo Bhai 2','Noto Sans Gujarati',sans-serif}
+h1{font-size:clamp(34px,10vw,50px);line-height:1.08;margin:0;font-weight:800;text-align:center;outline:0;overflow-wrap:anywhere}
+h2{font-size:21px;line-height:1.2;margin:0 0 10px;font-weight:800}
+p{margin:0}.mid{text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+button{font-size:17px;font-weight:600;line-height:1.2;min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 3px #fff}
+button:disabled{opacity:.45;cursor:default}
+.go{font-size:23px;font-weight:800;min-height:62px;width:100%;background:var(--gold);box-shadow:0 5px 0 #c98500;border-radius:16px}
+.go:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #c98500}
+.quiet{background:var(--deep);color:#fff}
+.panel{background:var(--paper);color:var(--ink);border-radius:20px;padding:18px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{flex:1 1 auto;background:#f5dfb2}
+button[aria-pressed=true]{background:var(--ink)!important;color:#fff!important}button,.score span{overflow-wrap:anywhere}
+.opt{display:grid;gap:8px;margin-top:18px}.opt:first-of-type{margin-top:0}.opt small{font-size:15px}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto 44px;gap:8px;align-items:center;margin-bottom:8px}
+.row svg{width:40px;height:44px}
+input{font:600 17px 'Hind Vadodara',sans-serif;width:100%;min-height:44px;border:2px solid #dcb876;border-radius:12px;padding:6px 12px;background:#fff;color:var(--ink)}
+.pts{font-weight:600;min-width:28px;text-align:right}
+.hero{display:flex;justify-content:center;margin:0 -16px;height:clamp(150px,42vw,230px);overflow:hidden;align-items:flex-end;border-bottom:8px solid var(--gold)}
+.hero svg{height:86%;flex:none;margin:0 -9px}.hero svg:nth-child(3){height:100%;z-index:1}
+.fill{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px}
+#on{display:flex;flex-direction:column;gap:16px;flex:1}#on>div>button:only-child{width:100%}
+#card{width:100%;min-height:min(330px,48vh);background:var(--gold);color:var(--ink);border-radius:26px;border:8px solid var(--paper);display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:20px}
+#card.open{background:var(--paper)}#card svg{height:140px;pointer-events:none}
+.word{font-size:clamp(34px,11vw,54px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.sub{font:600 21px/1.35 'Hind Vadodara',sans-serif}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.grid button,.who{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:16px;overflow-wrap:anywhere;text-align:center;background:var(--paper);color:var(--ink)}
+.grid button[aria-pressed=true]{background:var(--gold)!important;color:var(--ink)!important;outline:4px solid #fff}
+.grid svg,.who svg{height:70px}
+.big{font-size:min(64px,15vw);font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.order{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0;margin:0;list-style:none}
+.order li{background:var(--deep);border-radius:12px;padding:6px 12px;overflow-wrap:anywhere}
+.order li:first-child{background:var(--gold);color:var(--ink);font-weight:600}
+.score{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e6c98f}.score svg{height:38px}
+summary{font:800 20px 'Baloo Bhai 2',sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+summary::after{content:'+';margin-inline-start:auto;font-size:26px}details[open] summary::after{content:'–'}
+details ol{margin:4px 0 0;padding-inline-start:22px;display:grid;gap:6px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="mqtt-5.18.1.min.js"></script>
+<script src="room.js"></script>
+<script>
+{
+// ---------- Text. {n} is replaced by a value. ----------
+const T={
+en:{title:'Chhupo Rustam',tag:'One phone, one secret word, one bluffer.',players:'Players',add:'Add player',player:'Player',remove:'Remove',
+ rules:'Round settings',imps:'Chors',mode:'What the chor sees',classic:'“You are the chor”',decoy:'A similar word',
+ classicD:'The chor knows, and has to bluff.',decoyD:'Nobody is told. The chor may not know it is them.',
+ hint:'Give the chor the category as a hint',both:'Show words in both languages',on:'On',off:'Off',timer:'Discussion timer',min:'{n} min',
+ cats:'Word categories',start:'Start round',need:'You need at least 3 players.',needCat:'Pick at least one category.',how:'How to play',
+ steps:['Pass the phone around. Each player holds the card to see their word, alone.','Everyone gets the same word, except the chor.','Take turns saying one clue each. Too obvious helps the chor, too vague looks suspicious.','After one or two rounds of clues, talk it over and vote.','If you catch the chor, they get one guess at the word to steal the win.'],
+ points:'Points: 1 to each other player if the group wins, 2 to each chor if they win.',
+ pass:'Pass the phone to',hold:'Press and hold to see your card',again:'Hold again if you forgot',let:'Let go to hide it',your:'Your secret word',
+ you:'You are the chor',cat:'Category: {n}',bluff:'Listen to the clues and blend in.',next:'Done, pass to {n}',ready:'Done, start the clues',of:'{n} of {m}',
+ clue:'Give your clues',clueD:'One clue each, in this order. {n} starts.',tstart:'Start timer',tpause:'Pause',treset:'Reset',up:'Time is up. Vote now.',toVote:'Go to the vote',
+ vote:'Who is the chor?',voteD:'Vote out loud, then tap the player with the most votes.',voteN:'Vote out loud, then tap the {n} players with the most votes.',reveal:'Reveal',
+ caught:'You caught the chor!',caughtN:'You caught all the chors!',last:'Last chance, {n}: say what you think the group’s word is.',peek:'The word is hidden until you choose. Check it together after the guess.',
+ show:'Show the word',right:'They got it right',wrong:'They got it wrong',group:'The group wins!',imp:'The chor wins!',impN:'The chors win!',
+ word:'The secret word was',dec:'The chor’s word was {n}',was:'The chor was',were:'The chors were',scores:'Scores',again2:'Play next round',edit:'Change players or settings',reset:'Reset scores',end:'End round',sure:'Tap again to end',
+ online:'Play online',onlineD:'Everyone on their own phone, anywhere.',oneD:'Or pass one phone around:',onTitle:'Play online',back:'Back to one phone',wait:'Connecting…',
+ lost:'Connection lost. Trying again…',
+ name:'Your name',join:'Join',invite:'Send friends the link. They tap it, type a name and they are in. No account needed.',call:'Start a group call too, so you can argue about the clues.',
+ here:'In the room ({n})',me:'you',away:'away',need2:'Waiting for at least 3 players.',max:'Up to 12 play in a round.',whose:'Whoever taps Start uses their own settings.',rounds:'Clues',r0:'Say them on a call',r1:'Type 1 each',r2:'Type 2 each',code:'Room code',share:'Send the link to friends',joinH:'Join room {n}',create:'Create room',createI:'Create a new room instead',byCode:'I have a room code',codeW:'Ask the friend who created the room for the code.',codeT:'The code must have 6 letters or numbers.',nameT:'Type your name first.',alone:'Nobody else is in this room yet. If you expected friends here, check the code.',copied:'Link copied',callC:'Say one clue each on your call, in this order. {n} starts.',waitC:'{n} opens the vote when you are done talking.',
+ mid:'A round is being played. You will join the next one.',yourTurn:'Your turn: give one clue',turn:'{n} is giving a clue',send:'Send clue',clueIn:'One word or a short clue',clues:'Clues so far',skip:'Skip {n}',none:'no clue',
+ pick:'Tap the player you suspect, then send your vote.',pickN:'Tap the {n} players you suspect, then send your vote.',sendV:'Send vote',waitV:'Waiting for votes from: {n}',countV:'Count the votes now',
+ choose:'You were caught! Pick the group’s word to steal the win.',guessing:'{n} was caught, and is guessing the word.',giveUp:'End the guess',votes:'Votes',guessed:'The chor guessed {n}',
+ dealer:'{n} started this round and is away. Wait for them, or end the round.',leave:'Leave room'},
+gu:{title:'છૂપો રુસ્તમ',tag:'એક ફોન, એક ગુપ્ત શબ્દ, એક ઢોંગી.',players:'ખેલાડીઓ',add:'ખેલાડી ઉમેરો',player:'ખેલાડી',remove:'કાઢી નાખો',
+ rules:'રમતના નિયમો',imps:'કેટલા ચોર',mode:'ચોરને શું દેખાય',classic:'“તમે ચોર છો”',decoy:'મળતો આવતો શબ્દ',
+ classicD:'ચોરને ખબર હોય છે અને તેણે ઢોંગ કરવાનો છે.',decoyD:'કોઈને કહેવામાં આવતું નથી. ચોરને પોતાને પણ ખબર ન હોય.',
+ hint:'ચોરને સંકેત તરીકે વિભાગ બતાવો',both:'શબ્દ બંને ભાષામાં બતાવો',on:'ચાલુ',off:'બંધ',timer:'ચર્ચાનો સમય',min:'{n} મિનિટ',
+ cats:'શબ્દોના વિભાગ',start:'રમત શરૂ કરો',need:'ઓછામાં ઓછા 3 ખેલાડી જોઈએ.',needCat:'ઓછામાં ઓછો એક વિભાગ પસંદ કરો.',how:'કેવી રીતે રમવું',
+ steps:['ફોન વારાફરતી બધાને આપો. દરેક ખેલાડી કાર્ડ દબાવી રાખીને એકલા પોતાનો શબ્દ જુએ.','ચોર સિવાય બધાને એક જ શબ્દ મળે છે.','વારાફરતી દરેક જણ એક સંકેત બોલે. બહુ સહેલો સંકેત ચોરને મદદ કરે, બહુ અસ્પષ્ટ સંકેત શંકા ઊભી કરે.','સંકેતના એક કે બે રાઉન્ડ પછી ચર્ચા કરો અને મત આપો.','ચોર પકડાય તો તેને શબ્દ ધારવાની એક તક મળે. સાચું ધારે તો તે જીતે.'],
+ points:'પોઇન્ટ: ટીમ જીતે તો બાકીના દરેક ખેલાડીને 1, ચોર જીતે તો દરેક ચોરને 2.',
+ pass:'ફોન આમને આપો',hold:'કાર્ડ જોવા દબાવી રાખો',again:'ભૂલી ગયા હો તો ફરી દબાવો',let:'છુપાવવા માટે છોડી દો',your:'તમારો ગુપ્ત શબ્દ',
+ you:'તમે ચોર છો',cat:'વિભાગ: {n}',bluff:'સંકેતો સાંભળો અને બધામાં ભળી જાઓ.',next:'થઈ ગયું, હવે {n}',ready:'થઈ ગયું, સંકેત શરૂ કરો',of:'{m} માંથી {n}',
+ clue:'સંકેત આપો',clueD:'આ ક્રમમાં દરેક જણ એક સંકેત આપે. શરૂઆત: {n}.',tstart:'સમય શરૂ કરો',tpause:'થોભાવો',treset:'ફરીથી',up:'સમય પૂરો. હવે મત આપો.',toVote:'મત આપવા જાઓ',
+ vote:'ચોર કોણ છે?',voteD:'મોટેથી મત આપો, પછી સૌથી વધુ મતવાળા ખેલાડીને પસંદ કરો.',voteN:'મોટેથી મત આપો, પછી સૌથી વધુ મતવાળા {n} ખેલાડી પસંદ કરો.',reveal:'જવાબ બતાવો',
+ caught:'ચોર પકડાઈ ગયો!',caughtN:'બધા ચોર પકડાઈ ગયા!',last:'છેલ્લી તક, {n}: બધાનો શબ્દ કયો હતો તે ધારો.',peek:'શબ્દ હજી છુપાયેલો છે. ધાર્યા પછી સાથે મળીને જુઓ.',
+ show:'શબ્દ બતાવો',right:'સાચું ધાર્યું',wrong:'ખોટું ધાર્યું',group:'ટીમ જીતી ગઈ!',imp:'ચોર જીતી ગયો!',impN:'ચોર જીતી ગયા!',
+ word:'ગુપ્ત શબ્દ હતો',dec:'ચોરનો શબ્દ હતો: {n}',was:'ચોર હતા',were:'ચોર હતા',scores:'સ્કોર',again2:'આગળનો રાઉન્ડ',edit:'ખેલાડી કે નિયમો બદલો',reset:'સ્કોર શૂન્ય કરો',end:'રાઉન્ડ બંધ કરો',sure:'બંધ કરવા ફરી દબાવો',
+ online:'ઓનલાઇન રમો',onlineD:'દરેક જણ પોતાના ફોન પર, ગમે ત્યાંથી.',oneD:'અથવા એક જ ફોન વારાફરતી આપીને રમો:',onTitle:'ઓનલાઇન રમો',back:'એક ફોનવાળી રમત',wait:'જોડાઈ રહ્યું છે…',
+ lost:'જોડાણ તૂટી ગયું. ફરી પ્રયત્ન ચાલુ છે…',
+ name:'તમારું નામ',join:'રમતમાં જોડાઓ',invite:'મિત્રોને લિંક મોકલો. લિંક ખોલીને નામ લખે એટલે જોડાઈ જાય. કોઈ ખાતાની જરૂર નથી.',call:'સાથે ગ્રુપ કૉલ પણ ચાલુ કરો, જેથી સંકેતો પર ચર્ચા થઈ શકે.',
+ here:'જોડાયેલા ખેલાડીઓ ({n})',me:'તમે',away:'હાજર નથી',need2:'ઓછામાં ઓછા 3 ખેલાડીની રાહ જોવાય છે.',max:'એક રાઉન્ડમાં વધુમાં વધુ 12 ખેલાડી રમી શકે.',whose:'જે રમત શરૂ કરે તેના નિયમો લાગુ પડે.',rounds:'સંકેત',r0:'કૉલ પર બોલો',r1:'દરેક 1 લખે',r2:'દરેક 2 લખે',code:'રૂમ કોડ',share:'મિત્રોને લિંક મોકલો',joinH:'રૂમ {n} માં જોડાઓ',create:'રૂમ બનાવો',createI:'તેના બદલે નવો રૂમ બનાવવો છે',byCode:'મારી પાસે રૂમ કોડ છે',codeW:'રૂમ બનાવનાર મિત્ર પાસેથી કોડ લો.',codeT:'કોડમાં 6 અક્ષર કે આંકડા હોવા જોઈએ.',nameT:'પહેલા તમારું નામ લખો.',alone:'આ રૂમમાં હજી બીજું કોઈ નથી. મિત્રો અહીં હોવા જોઈએ તો કોડ ફરી તપાસો.',copied:'લિંક કૉપિ થઈ ગઈ',callC:'કૉલ પર આ ક્રમમાં દરેક જણ એક સંકેત બોલે. શરૂઆત: {n}.',waitC:'ચર્ચા પૂરી થાય એટલે {n} મતદાન શરૂ કરશે.',
+ mid:'હમણાં એક રાઉન્ડ ચાલે છે. તમે આગળના રાઉન્ડમાં જોડાશો.',yourTurn:'તમારો વારો: એક સંકેત આપો',turn:'{n} સંકેત આપે છે',send:'સંકેત મોકલો',clueIn:'એક શબ્દ કે ટૂંકો સંકેત',clues:'અત્યાર સુધીના સંકેત',skip:'{n} ને છોડીને આગળ વધો',none:'સંકેત નથી',
+ pick:'જેના પર શંકા હોય તે ખેલાડીને પસંદ કરો અને મત મોકલો.',pickN:'જેમના પર શંકા હોય તે {n} ખેલાડી પસંદ કરો અને મત મોકલો.',sendV:'મત મોકલો',waitV:'આમના મત બાકી છે: {n}',countV:'હમણાં જ મત ગણો',
+ choose:'તમે પકડાઈ ગયા! જીતવા માટે બધાનો શબ્દ પસંદ કરો.',guessing:'{n} પકડાઈ ગયા અને હવે શબ્દ ધારે છે.',giveUp:'ધારવાનું બંધ કરો',votes:'મત',guessed:'ચોરે ધાર્યું: {n}',
+ dealer:'આ રાઉન્ડ શરૂ કરનાર {n} હાજર નથી. રાહ જુઓ અથવા રાઉન્ડ બંધ કરો.',leave:'રમત છોડો'}};
+
+// ---------- Words. Each line is a pair of similar words: English|Gujarati|English|Gujarati.
+// Either one can be the secret word; the other is the chor's word in "similar word" mode. ----------
+const W=[
+{en:'Food and drink',gu:'ખાણી-પીણી',w:`Dhokla|ઢોકળા|Khandvi|ખાંડવી
+Pizza|પિઝા|Burger|બર્ગર
+Samosa|સમોસા|Kachori|કચોરી
+Khichdi|ખીચડી|Pulao|પુલાવ
+Roti|રોટલી|Paratha|પરોઠા
+Ice cream|આઇસક્રીમ|Kulfi|કુલ્ફી
+Tea|ચા|Coffee|કોફી
+Jalebi|જલેબી|Gulab jamun|ગુલાબજાંબુ
+Pani puri|પાણીપૂરી|Bhel puri|ભેળપૂરી
+Buttermilk|છાશ|Lassi|લસ્સી`},
+{en:'Fruit and vegetables',gu:'ફળ અને શાકભાજી',w:`Mango|કેરી|Papaya|પપૈયું
+Banana|કેળું|Chikoo|ચીકુ
+Apple|સફરજન|Guava|જામફળ
+Orange|નારંગી|Lemon|લીંબુ
+Watermelon|તરબૂચ|Muskmelon|ટેટી
+Potato|બટાકા|Onion|ડુંગળી
+Tomato|ટામેટું|Chilli|મરચું
+Carrot|ગાજર|Radish|મૂળો
+Grapes|દ્રાક્ષ|Pomegranate|દાડમ
+Okra|ભીંડા|Aubergine|રીંગણ`},
+{en:'Animals',gu:'પશુ-પક્ષી',w:`Lion|સિંહ|Tiger|વાઘ
+Dog|કૂતરો|Cat|બિલાડી
+Cow|ગાય|Buffalo|ભેંસ
+Elephant|હાથી|Rhino|ગેંડો
+Parrot|પોપટ|Peacock|મોર
+Horse|ઘોડો|Camel|ઊંટ
+Monkey|વાંદરો|Bear|રીંછ
+Crocodile|મગર|Snake|સાપ
+Butterfly|પતંગિયું|Bee|મધમાખી
+Rabbit|સસલું|Squirrel|ખિસકોલી`},
+{en:'Places',gu:'સ્થળો',w:`School|શાળા|Library|પુસ્તકાલય
+Beach|દરિયાકિનારો|River|નદી
+Airport|એરપોર્ટ|Railway station|રેલવે સ્ટેશન
+Temple|મંદિર|Palace|મહેલ
+Cinema|સિનેમા|Stadium|સ્ટેડિયમ
+Village|ગામ|City|શહેર
+Zoo|પ્રાણીસંગ્રહાલય|Circus|સર્કસ
+Hotel|હોટેલ|Hospital|હોસ્પિટલ
+Market|બજાર|Mall|મોલ
+Mountain|પર્વત|Desert|રણ`},
+{en:'Things at home',gu:'ઘરની વસ્તુઓ',w:`Pillow|ઓશીકું|Blanket|ધાબળો
+Fan|પંખો|Fridge|ફ્રિજ
+Mirror|અરીસો|Window|બારી
+Spoon|ચમચી|Knife|છરી
+Clock|ઘડિયાળ|Calendar|કૅલેન્ડર
+Broom|સાવરણી|Bucket|ડોલ
+Television|ટીવી|Radio|રેડિયો
+Umbrella|છત્રી|Raincoat|રેઇનકોટ
+Key|ચાવી|Lock|તાળું
+Chair|ખુરશી|Bed|પલંગ`},
+{en:'Festivals and games',gu:'તહેવારો અને રમતો',w:`Diwali|દિવાળી|Holi|હોળી
+Kite|પતંગ|Balloon|ફુગ્ગો
+Navratri|નવરાત્રિ|Wedding|લગ્ન
+Birthday|જન્મદિવસ|New Year|નવું વર્ષ
+Janmashtami|જન્માષ્ટમી|Raksha Bandhan|રક્ષાબંધન
+Cricket|ક્રિકેટ|Football|ફૂટબૉલ
+Chess|ચેસ|Carrom|કેરમ
+Firecracker|ફટાકડા|Diya|દીવો
+Hide and seek|સંતાકૂકડી|Kho-kho|ખો-ખો
+Magic show|જાદુનો ખેલ|Puppet show|કઠપૂતળીનો ખેલ`},
+{en:'Jobs',gu:'વ્યવસાય',w:`Doctor|ડૉક્ટર|Nurse|નર્સ
+Teacher|શિક્ષક|Principal|આચાર્ય
+Police|પોલીસ|Soldier|સૈનિક
+Cook|રસોઇયો|Waiter|વેઇટર
+Farmer|ખેડૂત|Gardener|માળી
+Driver|ડ્રાઇવર|Pilot|પાઇલટ
+Barber|વાળંદ|Tailor|દરજી
+Carpenter|સુથાર|Blacksmith|લુહાર
+Singer|ગાયક|Actor|અભિનેતા
+Postman|ટપાલી|Shopkeeper|દુકાનદાર`},
+{en:'Travel and nature',gu:'મુસાફરી અને કુદરત',w:`Car|કાર|Bus|બસ
+Train|ટ્રેન|Metro|મેટ્રો
+Bicycle|સાઇકલ|Motorbike|મોટરસાઇકલ
+Auto rickshaw|રિક્ષા|Taxi|ટૅક્સી
+Aeroplane|વિમાન|Helicopter|હેલિકોપ્ટર
+Boat|હોડી|Ship|જહાજ
+Rain|વરસાદ|Snow|બરફ
+Sun|સૂર્ય|Moon|ચંદ્ર
+Tree|ઝાડ|Flower|ફૂલ
+Lightning|વીજળી|Rainbow|મેઘધનુષ્ય`}
+].map(c=>({...c,w:c.w.split('\n').map(l=>l.split('|'))}));
+
+// ---------- State ----------
+const linkCode=()=>(location.hash.match(/^#([A-Za-z0-9]{6})$/)?.[1]||'').toUpperCase(); // a friend's link carries the room code: …/Chhupo_Rustam/#ABCDEF
+const KEY='imposter-game-1',MAX=12,app=document.getElementById('app');
+const mk=(id,name='')=>({id,name,score:0});
+let S={lang:/^gu/i.test(navigator.language)?'gu':'en',players:[1,2,3,4].map(i=>mk(i)),nid:5,imps:1,mode:'classic',hint:true,both:true,mins:3,cats:W.map((_,i)=>i),rounds:0,used:[],phase:'setup',r:null};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const t=(k,v={})=>T[S.lang][k].replace(/\{(\w)\}/g,(_,x)=>v[x]);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const on=()=>S.phase=='online',R=()=>on()?O.g:S.r;   // R(): the round on screen, one-phone or online
+const nm=i=>on()?O.g.p[i].n:S.players[i].name.trim()||`${t('player')} ${i+1}`;
+const fid=i=>on()?hue(O.g.p[i].id):S.players[i].id;
+const hue=id=>parseInt(id,36)%30;
+const maxImps=(n=on()?Math.min(MAX,table().length):S.players.length)=>Math.max(1,Math.min(3,Math.floor((n-1)/2)));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const word=(side,r=R())=>{const p=W[r.c].w[r.w],o=side*2;return S.lang=='gu'?[p[o+1],p[o]]:[p[o],p[o+1]]};
+const wordHTML=side=>{const [a,b]=word(side);return `<div class="word">${a}</div>${S.both?`<div class="sub">${b}</div>`:''}`};
+
+// ---------- Faces ----------
+const HAT=['#ffc52e','#17867d','#f26a2e','#6b2a6e','#f7efe0','#2f6fb0'],SKIN=['#c98350','#a9643a','#e0a672','#8a4d2b','#d39460'];
+function face(id,mask){const h=HAT[id%6],s=SKIN[id%5],k='#3a0716',x=mask?5:0,
+ hats=[`<path d="M14 42C8 12 40 2 56 8c26 2 34 18 30 34-22-12-50-12-72 0Z" fill="${h}"/><path d="M18 34C34 16 60 12 82 22M24 20C40 8 58 8 72 12" stroke="${k}" stroke-opacity=".28" stroke-width="4" fill="none"/><circle cx="50" cy="25" r="6" fill="#e2264f" stroke="#fff" stroke-width="2"/>`,
+ `<path d="M18 40C16 16 32 8 50 8s34 8 32 32Z" fill="${h}"/><path d="M15 40c22-10 48-10 70 0v-8c-22-10-48-10-70 0Z" fill="${k}" fill-opacity=".3"/>`,
+ `<circle cx="50" cy="10" r="10" fill="${k}"/><path d="M15 56C8 20 30 14 50 14s42 6 35 42C80 38 66 30 50 30S20 38 15 56Z" fill="${k}"/><circle cx="68" cy="20" r="6" fill="${h}"/>`,
+ `<path d="M15 50c-8-14 2-24 8-24 0-12 14-16 20-12 6-8 20-6 22 2 12-2 18 8 14 16 8 4 8 14 5 18-20-18-46-18-69 0Z" fill="${k}"/>`];
+ return `<svg viewBox="0 0 100 112" aria-hidden="true"><path d="M14 112c0-18 16-22 36-22s36 4 36 22Z" fill="${h}"/><rect x="40" y="80" width="20" height="18" rx="8" fill="${s}"/><ellipse cx="50" cy="56" rx="34" ry="36" fill="${s}"/><path d="M70 27c22 20 16 58-14 65 18-14 24-40 14-65Z" fill="${k}" fill-opacity=".14"/>${hats[id%4]}${mask?`<path d="M12 50c14-8 28-4 38 2 10-6 24-10 38-2 0 20-24 26-38 10-14 16-38 10-38-10Z" fill="${k}"/>`:''}<ellipse cx="36" cy="55" rx="7" ry="${mask?5:7.5}" fill="#fff"/><ellipse cx="64" cy="55" rx="7" ry="${mask?5:7.5}" fill="#fff"/><circle cx="${36+x*.7}" cy="55" r="3.6" fill="${k}"/><circle cx="${64+x*.7}" cy="55" r="3.6" fill="${k}"/><path d="${mask?'M40 78q12 6 22-5':'M38 74q12 11 24 0'}" stroke="${k}" stroke-width="3.5" fill="none" stroke-linecap="round"/>${id%5==1&&!mask?`<path d="M34 71q8-7 16-1 8-6 16 1-8 3-16 2-8 1-16-2Z" fill="${k}"/>`:''}</svg>`}
+
+// ---------- Screens ----------
+const btn=(a,v,label,on)=>`<button type="button" data-a="${a}" data-v="${v}"${on===undefined?'':` aria-pressed="${on}"`}>${label}</button>`;
+const opt=(label,body,note='')=>`<div class="opt" role="group" aria-label="${label}"><strong>${label}</strong><div class="seg">${body}</div>${note?`<small>${note}</small>`:''}</div>`;
+const onoff=(k,label)=>opt(label,btn(k,1,t('on'),S[k])+btn(k,'',t('off'),!S[k]));
+const langs=()=>`<div class="seg" style="flex:none">${btn('lang','en','English',S.lang=='en')}${btn('lang','gu','ગુજરાતી',S.lang=='gu')}</div>`;
+const bar=mid=>`<div class="top"><span>${mid||''}</span><button type="button" class="quiet" data-a="end">${t('end')}</button></div>`;
+const why=()=>S.players.length<3?t('need'):!S.cats.length?t('needCat'):'';
+const scores=()=>`<section class="panel"><h2>${t('scores')}</h2>${S.players.map((p,i)=>[p,i]).sort((a,b)=>b[0].score-a[0].score).map(([p,i])=>`<div class="score">${face(p.id)}<span>${esc(nm(i))}</span><strong>${p.score}</strong></div>`).join('')}</section>`;
+const clock=()=>{const r=S.r,ms=r.endAt?Math.max(0,r.endAt-Date.now()):r.left,s=Math.ceil(ms/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+
+const settings=()=>`
+${opt(t('imps'),Array.from({length:maxImps()},(_,i)=>btn('imps',i+1,i+1,S.imps==i+1)).join(''))}
+${opt(t('mode'),btn('mode','classic',t('classic'),S.mode=='classic')+btn('mode','decoy',t('decoy'),S.mode=='decoy'),t(S.mode+'D'))}
+${S.mode=='classic'?onoff('hint',t('hint')):''}
+${onoff('both',t('both'))}
+${on()?opt(t('rounds'),[0,1,2].map(n=>btn('rounds',n,t('r'+n),S.rounds==n)).join('')):opt(t('timer'),[0,2,3,5].map(n=>btn('mins',n,n?t('min',{n}):t('off'),S.mins==n)).join(''))}
+${opt(t('cats'),W.map((c,i)=>btn('cat',i,c[S.lang],S.cats.includes(i))).join(''))}`;
+const V={
+online:()=>'<div id="on"></div>',
+setup:()=>`<div class="top"><span></span>${langs()}</div>
+<div><h1 tabindex="-1">${t('title')}</h1><p class="mid">${t('tag')}</p></div>
+<div class="hero">${[4,1,8,3,6].map((n,i)=>face(n,i==2)).join('')}</div>
+<div style="display:grid;gap:8px"><button type="button" class="go" data-a="online">${t('online')}</button><p class="mid">${t('onlineD')}</p></div>
+<p class="mid"><strong>${t('oneD')}</strong></p>
+<section class="panel"><h2>${t('players')} (${S.players.length})</h2>${S.players.map((p,i)=>`<div class="row">${face(p.id)}<input id="p${p.id}" data-p="${i}" maxlength="18" autocomplete="off" aria-label="${t('player')} ${i+1}" placeholder="${t('player')} ${i+1}" value="${esc(p.name)}"><span class="pts">${p.score||''}</span><button type="button" data-a="del" data-v="${i}" aria-label="${t('remove')} ${esc(nm(i))}" style="padding:0;background:#f5dfb2">✕</button></div>`).join('')}
+<div class="seg">${S.players.length<MAX?btn('add','',t('add')):''}${S.players.some(p=>p.score)?btn('reset','',t('reset')):''}</div></section>
+<button type="button" class="go" data-a="start"${why()?' disabled':''}>${t('start')}</button>${why()?`<p class="mid" role="status">${why()}</p>`:''}
+<section class="panel"><h2>${t('rules')}</h2>${settings()}</section>
+<details class="panel"><summary>${t('how')}</summary><ol>${T[S.lang].steps.map(s=>`<li>${s}</li>`).join('')}</ol><p style="margin-top:10px">${t('points')}</p></details>`,
+
+pass:()=>{const r=S.r,n=S.players.length,last=r.i==n-1;return `${bar(t('of',{n:r.i+1,m:n}))}
+<div class="fill"><div class="mid"><p>${t('pass')}</p><h1 tabindex="-1">${esc(nm(r.i))}</h1></div>
+<button type="button" id="card"></button>
+<button type="button" class="go" data-a="next"${r.seen?'':' disabled'}>${last?t('ready'):esc(t('next',{n:nm(r.i+1)}))}</button></div>`},
+
+clue:()=>{const r=S.r;return `${bar()}<div class="fill"><h1 tabindex="-1">${t('clue')}</h1><p class="mid">${esc(t('clueD',{n:nm(r.order[0])}))}</p>
+<ol class="order">${r.order.map(i=>`<li>${esc(nm(i))}</li>`).join('')}</ol>
+${S.mins?`<div class="panel"><div class="big" id="clock" role="timer">${clock()}</div><p class="mid" id="up" role="status" style="min-height:26px;margin:4px 0 8px"></p><div class="duo">${btn('tick','',t(r.endAt?'tpause':'tstart'))}${btn('treset','',t('treset'))}</div></div>`:''}
+<button type="button" class="go" data-a="vote">${t('toVote')}</button></div>`},
+
+vote:()=>{const r=S.r,k=r.imps.length;return `${bar(k>1?`${r.sus.length} / ${k}`:'')}<div class="fill"><h1 tabindex="-1">${t('vote')}</h1><p class="mid">${k>1?t('voteN',{n:k}):t('voteD')}</p>
+<div class="grid">${S.players.map((p,i)=>btn('sus',i,face(p.id)+`<span>${esc(nm(i))}</span>`,r.sus.includes(i))).join('')}</div>
+<button type="button" class="go" data-a="reveal"${r.sus.length==k?'':' disabled'}>${t('reveal')}</button></div>`},
+
+guess:()=>{const r=S.r;return `${bar()}<div class="fill"><h1 tabindex="-1">${t(r.imps.length>1?'caughtN':'caught')}</h1>${whos()}
+<p class="mid">${esc(t('last',{n:r.imps.map(nm).join(', ')}))}</p>
+${r.open?`<div class="panel mid">${wordHTML(r.side)}</div><div class="duo">${btn('won','imp',t('right'))}${btn('won','group',t('wrong'))}</div>`:`<p class="mid">${t('peek')}</p><button type="button" class="go" data-a="open">${t('show')}</button>`}</div>`},
+
+result:()=>{const r=S.r,many=r.imps.length>1;return `<div class="top"><span></span>${langs()}</div><h1 tabindex="-1">${t(r.won=='group'?'group':many?'impN':'imp')}</h1>
+<p class="mid">${t(many?'were':'was')}</p>${whos()}
+<section class="panel mid"><p>${t('word')}</p>${wordHTML(r.side)}${r.mode=='decoy'?`<p style="margin-top:8px">${t('dec',{n:word(1-r.side).slice(0,S.both?2:1).join(' / ')})}</p>`:''}</section>
+<button type="button" class="go" data-a="start">${t('again2')}</button>${scores()}
+<button type="button" class="quiet" data-a="setup">${t('edit')}</button>`}
+};
+const whos=()=>`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${R().imps.map(i=>`<div class="who" style="min-width:120px">${face(fid(i),1)}<strong>${esc(nm(i))}</strong></div>`).join('')}</div>`;
+
+// The card looks the same from a distance for every player, so its colour gives nothing away.
+function card(open){const c=document.getElementById('card');if(!c)return;const r=R(),me=on()?seat():r.i,imp=r.imps.includes(me);c.classList.toggle('open',open);
+ c.innerHTML=!open?`<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M4 24c20-16 42-10 56 2 14-12 36-18 56-2 0 34-36 50-56 20C40 74 4 58 4 24Z" fill="#3a0716"/><path d="M20 34q16-12 28 4-16 10-28-4ZM100 34q-16-12-28 4 16 10 28-4Z" fill="#ffc52e"/></svg><span>${t((on()?O.seen:r.seen)?'again':'hold')}</span>`
+ :imp&&r.mode=='classic'?`<div class="word">${t('you')}</div><div class="sub">${r.hint?t('cat',{n:W[r.c][S.lang]}):t('bluff')}</div><span>${t('let')}</span>`
+ :`<span>${t('your')}</span>${wordHTML(imp?1-r.side:r.side)}<span>${t('let')}</span>`;
+ if(open&&on())O.seen=true;else if(open&&!r.seen){r.seen=true;save();app.querySelector('.go').disabled=false}}
+
+let shown;
+function draw(){if(on()&&document.getElementById('on')){document.documentElement.lang=S.lang;save();return paint()}
+ app.innerHTML=V[S.phase]();document.documentElement.lang=S.lang;if(S.phase=='pass')card(false);if(on()){O.html={};paint()}
+ const key=S.phase+(S.phase=='pass'?S.r.i:'');if(shown!==undefined&&shown!==key){scrollTo(0,0);app.querySelector('h1').focus({preventScroll:true})}shown=key;save();tickUI()}
+
+// ---------- Rules ----------
+function pickWord(){const all=S.cats.flatMap(c=>W[c].w.map((_,w)=>c*100+w));let pool=all.filter(x=>!S.used.includes(x));
+ if(!pool.length){S.used=S.used.filter(x=>!all.includes(x));pool=all}
+ const x=pool[rnd(pool.length)];S.used.push(x);return {c:Math.floor(x/100),w:x%100,side:rnd(2)}}
+function deal(){S.imps=Math.min(S.imps,maxImps());const ids=S.players.map((_,i)=>i),st=rnd(ids.length);
+ S.r={...pickWord(),imps:shuffle(ids).slice(0,S.imps).sort((a,b)=>a-b),order:[...ids.slice(st),...ids.slice(0,st)],mode:S.mode,hint:S.hint,i:0,seen:false,sus:[],left:S.mins*6e4,endAt:0,won:''};
+ S.phase='pass'}
+
+// ---------- Online. Every phone publishes one small object through room.js, and everyone sees them all.
+// imp = what this player did: {r:room code,id,n:name,t:joined at,e:round,c:clues,v:votes,x:guess}.
+// g = the round. Only the player who started it (g.by) moves it on, from the others' imp. The highest e wins, then the highest by.
+// g.ph: lobby, clue, vote, guess, result. All of it comes from other people's phones, so it is checked by okG/okP and escaped.
+const SK='imposter-online-1',rid=()=>Math.random().toString(36).slice(2,8).padEnd(6,'0');
+let O={id:rid(),r:'',n:'',t:0,g:null,mine:{e:0,c:[],v:[],x:-1},seen:false,sel:[],state:'off',html:{},ps:[]},room=null;
+try{Object.assign(O,JSON.parse(sessionStorage.getItem(SK))||{})}catch{}
+const keep=()=>{const {id,r,n,t,g,mine}=O;try{sessionStorage.setItem(SK,JSON.stringify({id,r,n,t,g,mine}))}catch{}};
+const isId=x=>typeof x=='string'&&/^[a-z0-9]{1,10}$/.test(x),str=(x,n)=>typeof x=='string'&&x.length<=n,int=(x,n)=>Number.isInteger(x)&&x>=0&&x<n;
+const okP=p=>p&&isId(p.id)&&str(p.n,14)&&p.n.trim()&&Number.isFinite(p.t)&&Array.isArray(p.c)&&p.c.every(c=>str(c,20))&&Array.isArray(p.v)&&Number.isInteger(p.x);
+function okG(g){try{const n=g.p.length;return Number.isSafeInteger(g.e)&&isId(g.by)&&g.sc&&Object.values(g.sc).every(Number.isFinite)&&(g.ph=='lobby'||['clue','vote','guess','result'].includes(g.ph)&&n>2&&n<=MAX&&g.p.every(p=>isId(p.id)&&str(p.n,14))
+ &&int(g.c,W.length)&&int(g.w,W[g.c].w.length)&&int(g.side,2)&&g.imps.length&&g.imps.every(i=>int(i,n))&&g.order.length==n&&g.order.every(i=>int(i,n))&&int(g.rd,3)&&g.cl.length<=n*g.rd&&g.cl.every(c=>str(c,20))
+ &&g.v.length==n&&g.v.every(v=>Array.isArray(v)&&v.every(i=>int(i,n)))&&Number.isInteger(g.x)&&(g.x<0||int(g.x,W[g.c].w.length*2)))}catch{return false}}
+const mineP=()=>({r:O.r,id:O.id,n:O.n,t:O.t,...O.mine});
+const table=()=>{const m=new Map(O.ps.map(p=>[p.id,p]));if(O.t)m.set(O.id,mineP());return [...m.values()].sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1))};
+const seat=()=>O.g?.p.findIndex(p=>p.id==O.id)??-1,live=()=>O.g&&['clue','vote','guess'].includes(O.g.ph);
+const act=i=>{const p=table().find(p=>p.id==O.g.p[i].id);return p&&p.e===O.g.e?p:null},here=i=>table().some(p=>p.id==O.g.p[i].id);
+const newer=(a,b)=>!b||a.e>b.e||a.e==b.e&&a.by>b.by||a.e==b.e&&a.by==b.by&&a.by!=O.id;
+let sent='';
+function pub(){keep();if(!room)return;const d={imp:O.t?mineP():null,g:O.t&&O.g?.by==O.id?O.g:null},k=JSON.stringify(d);if(k==sent)return;sent=k;room.publish(d)}
+function sync(peers){O.ps=[];for(const p of Array.isArray(peers)?peers:[]){const {imp,g}=p||{};if(!okP(imp)||imp.r!==O.r||imp.id==O.id)continue;O.ps.push(imp);if(g&&g.by==imp.id&&okG(g)&&newer(g,O.g))O.g=g}
+ after()}
+function after(){if(O.g&&O.mine.e!=O.g.e){O.mine={e:O.g.e,c:[],v:[],x:-1};O.sel=[];O.seen=false}
+ step();pub();if(on())paint()}
+function step(force){let g=O.g;if(!O.t||!live()||g.by!=O.id)return;g=O.g=structuredClone(g);const n=g.p.length,k=g.imps.length;
+ if(g.ph=='clue'){if(!g.rd){if(force)g.ph='vote';return}
+  for(;g.cl.length<n*g.rd;force=false){const i=g.order[g.cl.length%n],c=act(i)?.c[Math.floor(g.cl.length/n)];if(c)g.cl.push(c);else if(force)g.cl.push('');else break}
+  if(g.cl.length>=n*g.rd)g.ph='vote';return}
+ if(g.ph=='vote'){g.p.forEach((_,i)=>{const v=act(i)?.v;if(v?.length==k&&v.every(x=>int(x,n)&&x!=i))g.v[i]=[...new Set(v)]});
+  if(!force&&g.v.some(v=>!v.length))return;
+  const ct=g.p.map((_,i)=>g.v.filter(v=>v.includes(i)).length),top=[...ct].sort((a,b)=>b-a);   // a tie for the last place lets the imposter go
+  if(top[k-1]>(top[k]||0)&&g.imps.every(i=>ct[i]>=top[k-1]))g.ph='guess';else end(g,'imp');return}
+ for(const i of g.imps){const x=act(i)?.x;if(int(x,W[g.c].w.length*2)){g.x=x;return end(g,x==g.w*2+g.side?'imp':'group')}}
+ if(force)end(g,'group')}
+function end(g,who){g.ph='result';g.won=who;g.p.forEach((p,i)=>{const imp=g.imps.includes(i),add=who=='imp'?(imp?2:0):(imp?0:1);g.sc[p.id]=(g.sc[p.id]||0)+add})}
+const sc=()=>Object.fromEntries(table().map(p=>[p.id,O.g?.sc[p.id]||0]));
+const fresh=o=>{O.g={e:(O.g?.e||0)+1,by:O.id,p:[],sc:sc(),...o}};
+function connect(){if(!O.t||room){O.state=room?O.state:'ok';return}
+ O.state='wait';sent='';let tm;history.replaceState(null,'','#'+O.r);
+ room=openRoom(O.r,O.id,{onPeers:sync,onState(up){clearTimeout(tm);if(up){O.state='ok';if(on())paint()}else if(O.state=='ok')tm=setTimeout(()=>{O.state='lost';if(on())paint()},3000)}});after()}
+function hangUp(){room?.close();room=null;O.state='ok';history.replaceState(null,'',location.pathname)}
+
+// Each part of the screen is replaced only when its own HTML changes, so typing a clue or holding the card is never interrupted.
+function paint(){const box=document.getElementById('on');if(!box)return;const g=O.g,me=seat(),run=O.t&&live(),play=run&&me>=0,dealer=run&&g.by==O.id,parts=[],add=(k,h)=>h&&parts.push([k,h]),fill=(k,h)=>add(k,h);
+ const list=table(),names=a=>esc(a.map(nm).join(', '));
+ fill('top',`<div class="top">${run?`<span></span><button type="button" class="quiet" data-a="end">${t('end')}</button>`:`<button type="button" class="quiet" data-a="leave">${t(O.t?'leave':'back')}</button>${langs()}`}</div>`);
+ {if(O.t&&O.state!='ok')fill('st',`<p class="mid" role="status">${t(O.state=='lost'?'lost':'wait')}</p>`);
+ if(!O.t){const link=linkCode(),err='<p id="je" role="alert" style="color:var(--red);font-weight:600"></p>',go=k=>`<button class="go">${t(k)}</button>`;
+  fill('join',`<div class="fill"><h1 tabindex="-1">${link?t('joinH',{n:link}):t('onTitle')}</h1><form class="panel" id="jf" novalidate style="display:grid;gap:14px"><label for="jn"><strong>${t('name')}</strong></label><input id="jn" maxlength="14" autocomplete="off">
+   ${link?`<input id="jr" type="hidden" value="${link}">${err}${go('join')}`
+   :O.typing?`<label for="jr"><strong>${t('code')}</strong><br><small>${t('codeW')}</small></label><input id="jr" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.2em">${err}${go('join')}`
+   :err+go('create')}</form>${link?'':btn('typing','',t(O.typing?'createI':'byCode'))+`<p class="mid">${t('invite')}</p>`}</div>`)}
+ else if(run){
+  if(dealer?0:!here(g.p.findIndex(p=>p.id==g.by)))fill('gone',`<p class="panel" role="status">${esc(t('dealer',{n:g.p.find(p=>p.id==g.by)?.n||t('player')}))}</p>`);
+  if(!play)fill('mid',`<h1 tabindex="-1">${t('mid')}</h1>`);
+  if(play&&g.ph!='guess')fill('card'+g.e,'<button type="button" id="card" style="min-height:230px"></button>');
+  if(g.ph=='clue'&&!g.rd){fill('call',`<p class="mid">${esc(t('callC',{n:nm(g.order[0])}))}</p><ol class="order" style="margin-top:12px">${g.order.map(i=>`<li>${esc(nm(i))}</li>`).join('')}</ol>`);
+   if(dealer)fill('tv',`<button type="button" class="go" data-a="skip">${t('toVote')}</button>`);else fill('tw',`<p class="mid">${esc(t('waitC',{n:g.p.find(p=>p.id==g.by)?.n||''}))}</p>`)}
+  else if(g.ph=='clue'){const i=g.order[g.cl.length%g.p.length],turn=i==me&&!O.mine.c[Math.floor(g.cl.length/g.p.length)];
+   if(turn)fill('say'+g.cl.length,`<form class="panel" id="cf" style="display:grid;gap:12px"><label for="ci"><h2 style="margin:0">${t('yourTurn')}</h2></label><input id="ci" maxlength="20" autocomplete="off" required placeholder="${t('clueIn')}"><button class="go">${t('send')}</button></form>`);
+   else if(play||1)fill('turn',`<h2 class="mid" role="status" style="margin:0">${esc(t('turn',{n:nm(i)}))}</h2>`);
+   if(dealer&&i!=me)fill('skip',btn('skip','',esc(t('skip',{n:nm(i)}))))}
+  if(g.ph=='vote'){const k=g.imps.length,done=O.mine.v.length,left=g.p.map((_,i)=>i).filter(i=>!g.v[i].length&&!act(i)?.v.length);
+   fill('vh',`<h1 tabindex="-1">${t('vote')}</h1>${play&&!done?`<p class="mid">${k>1?t('pickN',{n:k}):t('pick')}</p>`:''}`);
+   if(play&&!done)fill('vg',`<div class="grid">${g.p.map((p,i)=>i==me?'':btn('osel',i,face(hue(p.id))+`<span>${esc(p.n)}</span>`,O.sel.includes(i))).join('')}</div><button type="button" class="go" data-a="ovote" style="margin-top:14px"${O.sel.length==k?'':' disabled'}>${t('sendV')}</button>`);
+   if(left.length)fill('vw',`<p class="mid" role="status">${esc(t('waitV',{n:left.map(nm).join(', ')}))}</p>`);
+   if(dealer&&(done||!play))fill('vc',btn('skip','',t('countV')))}
+  if(g.ph=='guess'){const imp=g.imps.includes(me);
+   fill('gh',`<h1 tabindex="-1">${t(g.imps.length>1?'caughtN':'caught')}</h1><br>${whos()}<p class="mid" style="margin-top:14px">${imp?t('choose'):esc(t('guessing',{n:g.imps.map(nm).join(', ')}))}</p>`);
+   if(imp&&O.mine.x<0)fill('gg',`<div class="duo">${W[g.c].w.flatMap((_,w)=>[0,1].map(d=>{const [a,b]=word(d,{c:g.c,w});return btn('ox',w*2+d,a+(S.both?`<br><small>${b}</small>`:''))})).join('')}</div>`);
+   if(dealer&&!imp)fill('gx',btn('skip','',t('giveUp')))}
+  if(g.cl.length)fill('cl',clues(g))}
+ else{
+  if(g?.ph=='result'){const many=g.imps.length>1;fill('res',`<h1 tabindex="-1">${t(g.won=='group'?'group':many?'impN':'imp')}</h1><p class="mid" style="margin:10px 0">${t(many?'were':'was')}</p>${whos()}`);
+   fill('word',`<section class="panel mid"><p>${t('word')}</p>${wordHTML(g.side)}${g.mode=='decoy'?`<p>${t('dec',{n:word(1-g.side).slice(0,S.both?2:1).join(' / ')})}</p>`:''}${g.x>=0?`<p>${t('guessed',{n:word(g.x%2,{c:g.c,w:g.x>>1})[0]})}</p>`:''}
+   <p style="margin-top:8px"><strong>${t('votes')}:</strong> ${g.p.map((p,i)=>[p.n,g.v.filter(v=>v.includes(i)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>`${esc(x[0])} ${x[1]}`).join(', ')||'0'}</p></section>`)}
+  else fill('lh',`<h1 tabindex="-1">${t('onTitle')}</h1>`);
+  fill('code',`<div class="mid"><p>${t('code')}</p><div class="big" style="letter-spacing:.12em">${O.r}</div><button type="button" class="go" data-a="share" style="margin-top:10px">${t('share')}</button></div>`);
+  const why=list.length<3?t(O.guest&&list.length==1&&O.state=='ok'?'alone':'need2'):!S.cats.length?t('needCat'):'';
+  fill('tb',`<section class="panel"><h2>${t('here',{n:list.length})}</h2>${[...list].sort((a,b)=>(g?.sc[b.id]||0)-(g?.sc[a.id]||0)).map(p=>`<div class="score">${face(hue(p.id))}<span>${esc(p.n)}${p.id==O.id?` (${t('me')})`:''}</span><strong>${g?.sc[p.id]||0}</strong></div>`).join('')}${list.some(p=>g?.sc[p.id])?`<div class="seg" style="margin-top:8px">${btn('oreset','',t('reset'))}</div>`:''}</section>`);
+  fill('go',`<button type="button" class="go" data-a="ostart"${why?' disabled':''}>${t(g?.ph=='result'?'again2':'start')}</button><p class="mid" style="margin-top:12px" role="status">${why||(list.length>MAX?t('max'):t('call'))}</p>`);
+  if(g?.ph=='result'&&g.cl.length)fill('cl',clues(g));
+  fill('inv',`<p class="mid">${t('invite')}</p>`);
+  fill('set',`<section class="panel"><h2>${t('rules')}</h2><p style="margin-bottom:14px">${t('whose')}</p>${settings()}</section>`)}}
+ const old=O.html;O.html={};let prev=null;
+ for(const [k,h] of parts){let el=document.getElementById('o-'+k);if(!el){el=document.createElement('div');el.id='o-'+k}
+  if(old[k]!==h){el.innerHTML=h;if(k.startsWith('card'))card(false)}O.html[k]=h;
+  const want=prev?prev.nextSibling:box.firstChild;if(want!==el)box.insertBefore(el,want);prev=el}
+ while(prev.nextSibling)prev.nextSibling.remove();
+ const key=[O.t?1:0,O.typing?1:0,run?g.ph+g.e:g?.ph=='result'?'r'+g.e:'l'].join();if(O.key!==key){if(O.key!==undefined)scrollTo(0,0);O.key=key}
+ const nf=document.getElementById('jn');if(nf&&!nf.value&&O.n&&!nf.dataset.f){nf.value=O.n;nf.dataset.f=1}
+ }
+addEventListener('hashchange',()=>{const h=linkCode();if(h&&h!=O.r||h&&!O.t){if(O.t)A.leave();history.replaceState(null,'','#'+h);S.phase='setup';A.online();draw()}});
+const clues=g=>`<section class="panel"><h2>${t('clues')}</h2>${g.order.map((i,j)=>`<div class="score">${face(hue(g.p[i].id))}<span>${esc(g.p[i].n)}${here(i)?'':` (${t('away')})`}</span><strong>${[0,1].map(q=>g.cl[q*g.p.length+j]).filter(c=>c!==undefined).map(c=>c?esc(c):`(${t('none')})`).join(', ')}</strong></div>`).join('')}</section>`;
+app.addEventListener('submit',e=>{e.preventDefault();const v=e.target.querySelector('input').value.trim();
+ if(e.target.id=='jf'){const box=document.getElementById('jr'),bad=(k,el)=>{document.getElementById('je').textContent=t(k);el.focus()};
+  const c=box&&box.value.replace(/[૦-૯]/g,d=>d.charCodeAt(0)-0xAE6).toUpperCase().replace(/[\s-]/g,'');
+  if(!v)return bad('nameT',document.getElementById('jn'));
+  if(box&&!/^[A-Z0-9]{6}$/.test(c))return bad('codeT',box);
+  O.guest=!!box;O.r=box?c:Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join('');O.n=v.slice(0,14);O.t=Date.now();S.myName=O.n;save();return connect()}
+ else if(v&&live()){const q=Math.floor(O.g.cl.length/O.g.p.length);O.mine.c=[...O.mine.c];for(let i=O.mine.c.length;i<q;i++)O.mine.c[i]='';O.mine.c[q]=v.slice(0,20)}
+ after()});
+
+function finish(who){const r=S.r;if(r.won)return;r.won=who;S.players.forEach((p,i)=>{const imp=r.imps.includes(i);if(who=='imp'&&imp)p.score+=2;if(who=='group'&&!imp)p.score+=1});S.phase='result'}
+
+const A={
+lang:v=>S.lang=v,add(){S.players.push(mk(S.nid++))},del(v){S.players.splice(v,1);S.imps=Math.min(S.imps,maxImps())},reset(){S.players.forEach(p=>p.score=0)},
+imps:v=>S.imps=+v,mode:v=>S.mode=v,hint:v=>S.hint=!!v,both:v=>S.both=!!v,mins:v=>S.mins=+v,
+cat(v){v=+v;S.cats=S.cats.includes(v)?S.cats.filter(c=>c!=v):[...S.cats,v]},
+online(){S.phase='online';O.n=O.n||S.myName||'';O.key=undefined;connect()},rounds:v=>S.rounds=+v,
+typing(){O.typing=!O.typing},
+leave(){if(O.t){O.t=0;O.typing=false;O.g=null;O.ps=[];O.mine={e:0,c:[],v:[],x:-1};keep();hangUp()}else S.phase='setup'},
+async share(){const url=location.origin+location.pathname+'#'+O.r;try{if(navigator.share)return await navigator.share({title:t('title'),url})}catch(e){if(e.name=='AbortError')return}
+ try{await navigator.clipboard.writeText(url);const b=app.querySelector('[data-a=share]');if(b){b.textContent=t('copied');setTimeout(()=>b.textContent=t('share'),2500)}}catch{}},
+oreset(){fresh({ph:'lobby',sc:{}});after()},
+ostart(){const l=table().slice(0,MAX),n=l.length;if(n<3||!S.cats.length||live())return;const ids=l.map((_,i)=>i);
+ fresh({ph:'clue',p:l.map(p=>({id:p.id,n:p.n})),...pickWord(),imps:shuffle(ids).slice(0,Math.min(S.imps,maxImps(n))).sort((a,b)=>a-b),order:shuffle(ids),mode:S.mode,hint:S.hint,rd:S.rounds,cl:[],v:ids.map(()=>[]),x:-1,won:''});after()},
+skip(){step(true);after()},
+osel(v){v=+v;const k=O.g.imps.length;O.sel=O.sel.includes(v)?O.sel.filter(x=>x!=v):[...O.sel,v].slice(-k)},
+ovote(){if(live()&&O.sel.length==O.g.imps.length){O.mine.v=O.sel;after()}},
+ox(v){O.mine.x=+v;after()},
+start(){if(!why())deal()},setup(){S.phase='setup'},
+next(){const r=S.r;if(!r.seen)return;if(r.i==S.players.length-1)S.phase='clue';else{r.i++;r.seen=false}},
+tick(){const r=S.r;if(r.endAt){r.left=Math.max(0,r.endAt-Date.now());r.endAt=0}else r.endAt=Date.now()+(r.left||S.mins*6e4)},
+treset(){S.r.left=S.mins*6e4;S.r.endAt=0},
+vote(){S.phase='vote'},
+sus(v){v=+v;const r=S.r,k=r.imps.length;r.sus=r.sus.includes(v)?r.sus.filter(x=>x!=v):[...r.sus,v].slice(-k)},
+reveal(){const r=S.r;if(r.sus.length!=r.imps.length)return;if(r.imps.every(i=>r.sus.includes(i)))S.phase='guess';else finish('imp')},
+open(){S.r.open=true},won:v=>finish(v)};
+
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const {a,v}=b.dataset;
+ if(a=='end'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t('sure');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t('end')}},3000);return}if(on()){fresh({ph:'lobby'});after()}else S.phase='setup';return draw()}
+ A[a](v);draw();
+ if(a=='add')app.querySelector('.row:last-of-type input')?.focus();
+ else if(document.activeElement==document.body)[...app.querySelectorAll(`[data-a="${a}"]`)].find(x=>x.dataset.v==v)?.focus({preventScroll:true})});
+app.addEventListener('input',e=>{if(e.target.id=='jn')O.n=e.target.value;if(e.target.id=='jn'||e.target.id=='jr')document.getElementById('je').textContent='';const i=e.target.dataset.p;if(i!==undefined){S.players[i].name=e.target.value;save()}});
+
+// Press and hold: anything that ends or interrupts the press hides the word at once.
+const isCard=e=>e.target.closest?.('#card');
+app.addEventListener('pointerdown',e=>{if(isCard(e)&&e.button==0)card(true)});
+for(const n of ['pointerup','pointercancel','blur','pagehide'])addEventListener(n,()=>{if(document.querySelector('#card.open'))card(false)});
+document.addEventListener('visibilitychange',()=>{if(document.querySelector('#card.open'))card(false)});
+app.addEventListener('contextmenu',e=>{if(isCard(e))e.preventDefault()});
+app.addEventListener('keydown',e=>{if(isCard(e)&&(e.key==' '||e.key=='Enter')){e.preventDefault();if(!e.repeat)card(true)}});
+addEventListener('keyup',()=>{if(document.querySelector('#card.open'))card(false)});
+app.addEventListener('focusout',e=>{if(isCard(e)&&document.querySelector('#card.open'))card(false)});
+
+function tickUI(){const c=document.getElementById('clock');if(!c)return;const r=S.r;c.textContent=clock();
+ if(r.endAt&&Date.now()>=r.endAt){r.endAt=0;r.left=0;save();app.querySelector('[data-a=tick]').textContent=t('tstart')}
+ document.getElementById('up').textContent=r.left==0&&!r.endAt?t('up'):''}
+setInterval(tickUI,250);
+
+function boot(){let o;try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(o&&Array.isArray(o.players)&&V[o.phase]&&(o.phase=='setup'||o.phase=='online'||o.r))S={...S,...o};
+ const h=linkCode();if(h){if(O.t&&O.r!=h){O.t=0;O.g=null}S.phase='online';O.n=O.n||S.myName||''}else if(on()&&!O.t)S.phase='setup';
+ draw();if(on())connect()}
+boot();
+}
+</script>
+</body>
+</html>
