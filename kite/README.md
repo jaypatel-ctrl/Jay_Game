@@ -1,6 +1,6 @@
 # પોળની ઉત્તરાયણ (kite fight)
 
-https://jaypatel-ctrl.github.io/snow-fight/kite/
+https://jaypatel-ctrl.github.io/Jay_Game/kite/
 
 - `index.html`: the game, its drawing, and the one-phone mode.
 - `online.js`: online rooms for up to 6 phones. Phones connect directly with WebRTC. The free public PeerJS service introduces them and has no uptime promise. The room maker's phone judges the round, so it has to keep the game open.
