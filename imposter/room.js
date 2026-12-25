@@ -9,7 +9,7 @@ const MAX_PHONES = 20, MAX_TEXT = 6000;
 function openRoom(code, id, { onPeers, onState }) {
   const seen = new Map(); // id -> { s: message number, at, p: state }
   const enc = new TextEncoder(), dec = new TextDecoder();
-  let state = null, num = Date.now(), key, topic, clients = [], closed = false, up = false, greeted = 0, farewell;
+  let state = null, num = Date.now(), key, topic, clients = [], closed = false, up = false, greet, farewell;
 
   const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
   async function seal(obj) {
@@ -34,7 +34,7 @@ function openRoom(code, id, { onPeers, onState }) {
     if (old && m.s <= old.s) return; // the same message through another relay, or an older one
     if (!old && seen.size >= MAX_PHONES) return;
     seen.set(m.id, { s: m.s, at: Date.now(), p: m.p });
-    if (m.p && !old?.p && Date.now() - greeted > 1000) { greeted = Date.now(); send(); } // let a newcomer see us at once
+    if (m.p && !old?.p && !greet) greet = setTimeout(() => { greet = 0; if (!closed) send(); }, 150); // let newcomers see us soon; one reply serves all who came in the meantime
     if (JSON.stringify(old?.p) !== JSON.stringify(m.p)) tell();
   }
   const link = () => { const now = clients.some(c => c.connected); if (now !== up && !closed) { up = now; onState(up); } };
