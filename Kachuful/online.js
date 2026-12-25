@@ -165,7 +165,7 @@ function okView(v) {
     && int(v.dealer, 0, N - 1) && int(v.turn, 0, N - 1) && int(v.win, -1, N - 1) && int(v.ban, -1, MAX_CARDS) && all(v.bids, -1, MAX_CARDS) && all(v.won, 0, MAX_CARDS) && all(v.pts, 0, big) && all(v.off, 0, 1)
     && Array.isArray(v.hand) && v.hand.length <= v.n && v.hand.every(card) && Array.isArray(v.trick) && v.trick.length <= N && v.trick.every(t => Array.isArray(t) && int(t[0], 0, N - 1) && card(t[1]))
     && Array.isArray(v.hist) && v.hist.length <= v.tot && v.hist.every(h => Array.isArray(h) && int(h[0], 1, MAX_CARDS) && all(h[1], 0, MAX_CARDS) && all(h[2], 0, MAX_CARDS) && all(h[3], 0, big)) && (v.ph !== 'score' && v.ph !== 'end' || v.hist.length);
-  return good ? { ...v, names: v.names.map(n => clean(n) || '?') } : null;
+  return good ? { ...v, opt: { score: bit(v.opt?.score) }, names: v.names.map(n => clean(n) || '?') } : null;
 }
 function hear(m) {
   if (m.t === 'you') { if (int(m.id, 1, 1e9)) myId = m.id; }

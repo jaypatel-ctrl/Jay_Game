@@ -66,7 +66,7 @@ function finishTrick(g) { // called after everyone has had time to look at the c
 // What one player may know. The other hands never leave the room maker's phone.
 function viewFor(g, seat) {
   return { me: seat, ph: g.ph, r: g.r, tot: g.seq.length, n: g.n, trump: g.trump, dealer: g.dealer, turn: g.turn, win: g.win, names: g.names, bids: g.bids, won: g.won, pts: g.pts,
-    trick: g.trick, hist: g.hist, hand: seat < 0 ? [] : g.hands[seat], ban: g.turn === seat ? bannedBid(g) : -1 };
+    trick: g.trick, opt: g.opt, hist: g.hist, hand: seat < 0 ? [] : g.hands[seat], ban: g.turn === seat ? bannedBid(g) : -1 };
 }
 
 // ---- the computer player, also used for someone who has left. It looks only at its own hand and the table. ----

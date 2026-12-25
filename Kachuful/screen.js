@@ -79,17 +79,26 @@ function leaveBtn() { const b = btn(t('leave'), () => { if (b.dataset.sure) { le
 
 // ---- the table ----
 const nameAt = s => s === view.me ? t('you') : view.names[s];
+// Where the players sit, going round the way play goes, from you at the bottom middle. 0 to 1 across and down the table.
+const LEFT = { 2: [], 3: [.3], 4: [.5], 5: [.62], 6: [.76, .24], 7: [.82, .4], 8: [.9, .5, .1], 9: [1, .66, .32], 10: [1, .667, .333, 0] };
+function places(N) {
+  const left = LEFT[N].map(y => [0, y]), top = N === 3 ? [] : N % 2 ? [[.22, 0], [.78, 0]] : [[.5, 0]];
+  return [[.5, 1], ...left, ...top, ...left.map(([, y]) => [1, y]).reverse()];
+}
 function table() {
-  const v = view, N = v.names.length, said = v.bids.filter(b => b >= 0), order = [...Array(N).keys()].map(i => (Math.max(0, v.me) + i) % N); // you first, then the way play goes round
-  const seats = h('div', { class: N > 8 ? 'seats tight' : 'seats', style: `grid-template-columns:repeat(${N <= 6 ? (N === 4 || N === 2 ? 2 : 3) : N <= 8 ? 4 : 5},minmax(0,1fr))` }, order.map(s => {
-    const c = v.trick.find(x => x[0] === s), turn = (v.ph === 'bid' || v.ph === 'play') && v.turn === s;
-    return h('div', { class: 'seat' + (turn ? ' turn' : '') + (v.win === s ? ' win' : '') + (v.off[s] ? ' off' : '') }, h('span', { class: 'nm' }, nameAt(s)), c ? cardEl(c[1]) : h('div', { class: 'slot' }),
-      h('span', { class: 'bid', 'aria-label': t('made') }, v.won[s] + ' / ' + (v.bids[s] < 0 ? '?' : v.bids[s])), (v.off[s] || s === v.dealer) && h('span', { class: 'tag' }, t(v.off[s] ? 'away' : 'dealer')));
-  }));
+  const v = view, N = v.names.length, said = v.bids.filter(b => b >= 0), me = Math.max(0, v.me), top = Math.max(...v.pts), cards = [], seats = [];
+  places(N).forEach(([x, y], i) => {
+    const s = (me + i) % N, c = v.trick.find(q => q[0] === s), turn = (v.ph === 'bid' || v.ph === 'play') && v.turn === s, at = `--x:${x};--y:${y}`;
+    if (c) cards.push(cardEl(c[1], { style: at + ';z-index:' + Math.round(y * 9), class: v.win === s ? 'best' : '' }));
+    seats.push(h('div', { class: 'seat' + (turn ? ' turn' : '') + (v.win === s ? ' win' : '') + (v.off[s] ? ' off' : ''), style: at },
+      h('span', { class: 'nm' }, (top && v.pts[s] === top ? '👑 ' : '') + nameAt(s)),
+      h('span', { class: 'bid', 'aria-label': t('made') }, v.off[s] ? t('away') : v.bids[s] < 0 ? (s === v.dealer ? t('dealer') : '…') : v.won[s] + ' / ' + v.bids[s]),
+      h('span', { class: 'pts' }, t('points', v.pts[s]))));
+  });
   return [h('div', { class: 'bar' }, h('div', { class: 'trump' }, icon(v.trump), h('div', null, h('small', null, t('trump')), h('b', null, T[lang].suits[v.trump]))),
-    h('div', { class: 'info' }, h('b', null, t('cards', v.n)), h('span', { class: 'soft' }, t('round', v.r + 1, v.tot))), btn(t('scores'), openScores)),
-    trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), seats,
-    h('p', { class: 'mid soft' }, t('made') + (said.length === N ? ' · ' + t('total', sum(said), v.n) : '')), say(v), v.hand.length ? hand(v) : v.me < 0 ? h('p', { class: 'mid' }, t('watching')) : h('div', { class: 'hand' })];
+    h('div', { class: 'info' }, h('b', null, t('cards', v.n)), h('span', { class: 'soft' }, t('round', v.r + 1, v.tot))), btn(t('scores'), openScores, 'gold')),
+    trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), h('div', { class: 'stage' }, h('div', { class: 'felt' }), cards, seats),
+    h('p', { class: 'mid soft key' }, t('made') + (said.length === N ? ' · ' + t('total', sum(said), v.n) : '')), say(v), v.hand.length ? hand(v) : v.me < 0 ? h('p', { class: 'mid' }, t('watching')) : h('div', { class: 'hand' })];
 }
 function say(v) {
   const mine = v.turn === v.me, box = h('div', { class: 'say', role: 'status' });
@@ -117,18 +126,19 @@ function playPicked() { if (picked < 0 || sent || trouble) return; sent = true; 
 
 // ---- scores ----
 const placed = v => v.names.map((_, s) => s).sort((a, b) => v.pts[b] - v.pts[a]);
-function ranking(v) {
-  const last = v.hist[v.hist.length - 1];
-  return h('table', { class: 'rank' }, h('tr', null, h('th'), h('th', null, t('made')), h('th', null, t('score')), h('th', null, t('scores'))),
-    placed(v).map(s => h('tr', { class: s === v.me ? 'me' : '' }, h('td', null, nameAt(s)), h('td', null, last ? last[2][s] + ' / ' + last[1][s] : ''), h('td', { class: last?.[3][s] ? 'hit' : 'miss' }, last ? '+' + last[3][s] : ''), h('td', null, v.pts[s]))));
+function ranking(v) { // old points + this round = new points
+  const last = v.hist[v.hist.length - 1], top = Math.max(...v.pts);
+  return h('div', { class: 'ranks' }, placed(v).map(s => h('div', { class: 'rk' + (s === v.me ? ' me' : '') }, h('b', { class: 'nm' }, (top && v.pts[s] === top ? '👑 ' : '') + nameAt(s)), h('b', { class: 'total' }, v.pts[s]),
+    last && h('span', null, t('result', last[1][s], last[2][s]) + (last[3][s] ? ' ✓' : ' ✗')), last && h('span', { class: last[3][s] ? 'hit' : 'miss' }, `${v.pts[s] - last[3][s]} + ${last[3][s]} = ${v.pts[s]}`))));
 }
 function allRounds(v) { // each cell is the points won in that round
   return h('div', { class: 'wide', tabindex: 0 }, h('table', null, h('tr', null, h('th', null, t('cards', '').replace(/[:\s]+$/, '').trim()), h('th'), v.names.map((_, s) => h('th', null, nameAt(s)))),
-    v.hist.map((r, i) => { const suit = icon(i % 4); suit.style.cssText = 'width:18px;height:18px;vertical-align:-3px;fill:currentColor;color:' + (i % 2 ? '#ff9a86' : '#f7ecd6'); return h('tr', null, h('td', null, r[0]), h('td', null, suit), r[3].map(p => h('td', { class: p ? 'hit' : 'miss' }, p))); })));
+    v.hist.map((r, i) => { const suit = icon(i % 4); suit.style.cssText = 'width:18px;height:18px;vertical-align:-3px;fill:currentColor;color:' + (i % 2 ? '#b3240f' : '#1c1a26'); return h('tr', null, h('td', null, r[0]), h('td', null, suit), r[3].map(p => h('td', { class: p ? 'hit' : 'miss' }, p))); }),
+    h('tr', { class: 'sum' }, h('td', { colspan: 2 }, t('sum')), v.pts.map(p => h('td', null, p)))));
 }
 function roundEnd() {
   const v = view, end = v.ph === 'end', top = Math.max(...v.pts), won = v.names.map((_, s) => s).filter(s => v.pts[s] === top);
-  return [trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), h('div', { class: 'fill' }, h('h2', { class: 'mid' }, !end ? t('done', v.r + 1) : won.length === 1 && won[0] === v.me ? t('winMe') : t('wins', won.map(s => v.names[s]).join(', '))),
+  return [trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), h('div', { class: 'fill' }, h('h2', { class: 'mid' }, !end ? t('done', v.r + 1) : won.length === 1 && won[0] === v.me ? t('winMe') : t('wins', won.map(s => v.names[s]).join(', '))), h('p', { class: 'mid soft' }, t(v.opt?.score ? 'earn1' : 'earn0')),
     h('div', { class: 'box' }, ranking(v)), end && h('div', { class: 'box' }, allRounds(v)),
     isHost ? btn(t(end ? 'replay' : 'next'), end ? toLobby : nextRound, 'go') : h('p', { class: 'mid' }, end ? '' : t('soon'))), end && h('div', { class: 'top' }, leaveBtn())];
 }
