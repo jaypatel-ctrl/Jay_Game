@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="gu"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="icon" href="data:,">
 <title>પોળની ઉત્તરાયણ</title>
@@ -21,8 +23,9 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}td,th{padd
 #m .card div{padding:0;max-width:none;border-radius:0;background:none}#m .card .row{margin:8px 0}
 .big{display:block;width:100%;margin:10px 0;padding:12px 8px;line-height:1.25}.big small{display:block;font-weight:500;font-size:13px;opacity:.9}
 .blue{background:#1d5fbf}.plain{background:#e9dcc2;color:#2a1b10}.back{background:none;color:#1d5fbf;padding:10px;font-size:15px}
-.err{color:#b3261e;margin:4px 0;min-height:1.2em}#code{font-size:44px;font-weight:900;letter-spacing:8px;margin:2px 0 6px 8px}
-#list{list-style:none;padding:0;margin:8px 0;font-size:17px;line-height:1.7}button:disabled{opacity:.45}#jc{font-size:26px;font-weight:800;letter-spacing:6px;text-align:center}
+.err{color:#b3261e;margin:4px 0;min-height:1.2em}#code{font-size:36px;font-weight:900;letter-spacing:5px;margin:2px 0 6px 5px}
+#list{list-style:none;padding:0;margin:8px 0;font-size:17px;line-height:1.7}button:disabled{opacity:.45}#jc{font-size:26px;font-weight:800;letter-spacing:6px;text-align:center;text-transform:uppercase}
+#list button{padding:4px 10px;margin-left:8px;font-size:14px;background:#e9dcc2;color:#2a1b10}#lock{padding:10px;font-size:15px}
 #lv{position:fixed;left:8px;top:84px;padding:6px 12px;font-size:13px;background:#0007}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -34,9 +37,9 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}td,th{padd
 <button class="big plain" id="goSolo">📱 એકલા રમો<small>Play alone</small></button><p class="err" id="herr"></p></div>
 <div id="make" hidden><h1>🏠 નવો રૂમ</h1><input id="mn" placeholder="તમારું નામ" maxlength="14" autocomplete="off"><p>રૂમનો કોડ તમને જાતે મળશે.</p>
 <p class="err" id="merr"></p><button class="big" id="mk">રૂમ બનાવો<small>Create room</small></button><button class="back" data-back>← પાછા</button></div>
-<div id="join" hidden><h1>🔑 રૂમમાં જોડાઓ</h1><p id="jroom" hidden></p><input id="jn" placeholder="તમારું નામ" maxlength="14" autocomplete="off"><div id="jcode"><p>મિત્રે મોકલેલો ૪ આંકડાનો કોડ</p><input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="રૂમનો કોડ"></div>
+<div id="join" hidden><h1>🔑 રૂમમાં જોડાઓ</h1><p id="jroom" hidden></p><input id="jn" placeholder="તમારું નામ" maxlength="14" autocomplete="off"><div id="jcode"><p>મિત્રે મોકલેલો ૬ અક્ષરનો કોડ</p><input id="jc" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="રૂમનો કોડ"></div>
 <p class="err" id="jerr"></p><button class="big blue" id="jb">જોડાઓ<small>Join</small></button><button class="back" data-back>← પાછા</button></div>
-<div id="lobby" hidden><h1>રૂમનો કોડ</h1><div id="code"></div><button class="big blue" id="inv">📤 મિત્રોને બોલાવો<small>Invite friends</small></button><ul id="list"></ul>
+<div id="lobby" hidden><h1>રૂમનો કોડ</h1><div id="code"></div><button class="big blue" id="inv">📤 મિત્રોને બોલાવો<small>Invite friends</small></button><ul id="list"></ul><button class="big plain" id="lock"></button>
 <div id="opts"><div class="row" id="omd"><button data-v="0" class="on">☀️ સવાર</button><button data-v="1">🌙 રાત</button></div>
 <div class="row" id="otm"><button data-v="2" class="on">૨ મિનિટ</button><button data-v="3">૩ મિનિટ</button><button data-v="5">૫ મિનિટ</button></div>
 <div class="row" id="obt"><button data-v="1" class="on">🤖 વધારાના પતંગ</button><button data-v="0">ફક્ત મિત્રો</button></div></div>

@@ -7,3 +7,5 @@ https://jaypatel-ctrl.github.io/Jay_Game/
 - `Chhupo_Rustam/`: Chhupo Rustam word game, https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 
 `index.html` is the page that lists the games. It also forwards old Snow Fight invite links (`?room=1234`) to `snow/`.
+
+Room codes have 6 random letters. In the kite and snow games the room maker can remove a player and lock the room, and phones connect directly, so players in one room could find each other's IP address. Each page's `Content-Security-Policy` lists the only servers it may contact.

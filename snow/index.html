@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Snow Fight Online V2_1</title>
 <style>
@@ -15,11 +17,11 @@ canvas{display:block;touch-action:none}
 .card button{font:inherit;font-weight:700;border:0;border-radius:12px;background:#c62828;color:#fff;padding:12px 28px}
 input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px;margin:2px 0;border:1px solid #cbb;border-radius:8px;user-select:text;-webkit-user-select:text}
 .card{max-height:92vh;overflow:auto}.row button{background:#e9dcc2;color:#27150f;padding:8px 10px;margin:6px 2px}.row button.on{background:#1565c0;color:#fff}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:40px;font-weight:900;letter-spacing:8px}button:disabled{opacity:.45}[hidden]{display:none!important}</style></head><body>
+table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:36px;font-weight:900;letter-spacing:5px}#rc{text-transform:uppercase}#rc::placeholder{text-transform:none}#list button,#lock{background:#e9dcc2;color:#27150f;padding:5px 10px;margin-left:8px;font-size:14px}#lock{margin:0 0 6px;padding:9px 12px}button:disabled{opacity:.45}[hidden]{display:none!important}</style></head><body>
 <div id="hud"><span id="h"></span><div id="al"><i></i></div></div><div id="msg"></div><div id="st"><i></i></div><button id="bh">⛏️ Dig</button>
 <div class="o" id="m"><div class="card">
-<div id="menu"><h1>❄️ Snow Fight Online</h1><p id="inv2" hidden></p><input id="n0" placeholder="Your name" maxlength="14"><div id="make"><p><button id="mk">Create room</button></p><p>or join a friend</p></div><input id="rc" placeholder="4-digit room code" inputmode="numeric" maxlength="4"><p><button id="jn">Join</button></p><p id="own" hidden style="text-decoration:underline;font-size:14px">Create my own room instead</p><p id="err" style="color:#c62828"></p></div>
-<div id="lobby" hidden><h1>Room</h1><div id="code"></div><button id="inv">📤 Invite friends</button><ul id="list"></ul><div class="row" id="tm"><button data-v="2" class="on">2 min</button><button data-v="3">3 min</button><button data-v="5">5 min</button></div><p id="wait"></p><button id="start">Start</button></div>
+<div id="menu"><h1>❄️ Snow Fight Online</h1><p id="inv2" hidden></p><input id="n0" placeholder="Your name" maxlength="14"><div id="make"><p><button id="mk">Create room</button></p><p>or join a friend</p></div><input id="rc" placeholder="6-letter room code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6"><p><button id="jn">Join</button></p><p id="own" hidden style="text-decoration:underline;font-size:14px">Create my own room instead</p><p id="err" style="color:#c62828"></p></div>
+<div id="lobby" hidden><h1>Room</h1><div id="code"></div><button id="inv">📤 Invite friends</button><ul id="list"></ul><button id="lock"></button><div class="row" id="tm"><button data-v="2" class="on">2 min</button><button data-v="3">3 min</button><button data-v="5">5 min</button></div><p id="wait"></p><button id="start">Start</button></div>
 <div id="board" hidden><h1>🏆 Scoreboard</h1><table><thead><tr><th>Rank</th><th>Name</th><th>Hits</th><th>Got hit</th><th>Gifts</th></tr></thead><tbody id="rows"></tbody></table><p id="bw"></p><button id="again">Play again</button></div>
 </div></div>
 <script>/**
@@ -80,43 +82,63 @@ let P=[],balls=[],mounds=[],left=0,nextId=1,ballId=1,moundId=1;            // ho
 let view={p:new Map(),b:new Map(),m:new Map()},me=null,digging=false;          // what is drawn
 function say(s,t=1.8){$('msg').textContent=s;msgT=t}
 const show=id=>{['menu','lobby','board'].forEach(k=>$(k).hidden=k!==id);$('m').hidden=!id;const play=!id;$('hud').style.display=$('bh').style.display=play?'block':'none'};
-const clean=n=>String(n||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,14)||'Player';
-function sendAll(m){for(const c of conns)if(c.open)c.send(m)}
+const clean=n=>(typeof n==='string'?n:'').slice(0,200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,14)||'Player';
+function sendAll(m){for(const c of conns)if(c.open&&!(m.t==='s'&&(c.dataChannel?.bufferedAmount||0)>40000))c.send(m)} // a slow phone skips positions it has not taken yet
 function lobbyMsg(){return{t:'lobby',names:roster.map(r=>r.name),ids:roster.map(r=>r.id),mins}}
-function drawLobby(m){const ul=$('list');ul.textContent='';m.names.forEach((n,i)=>{const li=document.createElement('li');li.textContent=(i?'⛄ ':'👑 ')+n+(m.ids[i]===myId?' (you)':'');ul.appendChild(li)});
+function drawLobby(m){const ul=$('list');ul.textContent='';m.names.forEach((n,i)=>{const li=document.createElement('li');li.textContent=(i?'⛄ ':'👑 ')+n+(m.ids[i]===myId?' (you)':'');ul.appendChild(li);
+  if(isHost&&i){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','Remove '+n);b.onclick=()=>{if(b.dataset.sure)roster.find(r=>r.id===m.ids[i])?.kick();else{b.dataset.sure=1;b.textContent='Remove?'}};li.appendChild(b)}});
+ $('lock').hidden=!isHost;$('lock').textContent=locked?'🔒 Room locked. Tap to open':'🔓 Everyone here? Lock room';
  $('tm').hidden=$('start').hidden=!isHost;$('start').disabled=m.names.length<2;$('wait').textContent=isHost?(m.names.length<2?'Waiting for friends…':'Press Start when everyone is in'):'Waiting for '+m.names[0]+' to start…';show('lobby')}
 function refreshLobby(){const m=lobbyMsg();sendAll(m);if(phase!=='play')drawLobby(m)}
 function unlock(){try{A=A||new(window.AudioContext||window.webkitAudioContext)();A.resume()}catch(e){}}
 function fail(t){$('err').textContent=t;leave();show('menu')}
-function leave(){const old=peer;peer=null;hostConn=null;phase='menu';myId=0;if(old)old.destroy();conns=[];hostConn=null;roster=[];phase='menu';isHost=false}
-const PREFIX='sfpol-';
-function create(tries=0){leave();unlock();$('err').textContent='Creating room…';const code=String(1000+Math.random()*9000|0);
+function leave(){const old=peer;peer=null;hostConn=null;phase='menu';myId=0;if(old)old.destroy();conns=[];hostConn=null;roster=[];phase='menu';isHost=locked=false}
+let locked=false; // host: nobody new can join
+$('lock').onclick=()=>{locked=!locked;refreshLobby()};
+const PREFIX='sfpol-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ',newCode=()=>Array.from({length:6},()=>LETTERS[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join(''); // 148 million codes, so a stranger cannot guess one
+function create(tries=0){leave();unlock();$('err').textContent='Creating room…';const code=newCode(),waiting=new Set();
  isHost=true;peer=new Peer(PREFIX+code,window.PEER_OPTS||{});
  peer.on('open',()=>{$('err').textContent='';myId=0;nextId=1;roster=[{id:0,name:clean($('n0').value),c:null}];phase='lobby';$('code').textContent=code;drawLobby(lobbyMsg())});
  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)create(tries+1);else if(phase==='menu')fail('Could not create a room. Check the internet.')});
  peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
- peer.on('connection',c=>{let who=null;
-  c.on('data',m=>{if(!m||typeof m!=='object')return;
+ peer.on('call',c=>c.close()); // the game never uses voice or video
+ peer.on('connection',c=>{if(c.serialization!=='json'||waiting.size>=12){c.close();return}
+  waiting.add(c);const late=setTimeout(()=>{waiting.delete(c);c.close()},20000),settle=()=>{clearTimeout(late);waiting.delete(c)}; // only for connections that never join
+  let who=null,second=0,count=0;
+  c.on('data',m=>{
+   // A phone sends about 21 messages a second. More can arrive at once after this phone was asleep, so extra ones are only skipped.
+   const s=Math.floor(performance.now()/1000);if(s!==second){second=s;count=0}
+   if(++count>100){if(count>3000){gone();c.close()}return}
+   if(!m||typeof m!=='object')return;
    if(who)who.seen=performance.now();
-   if(m.t==='join'&&!who){if(roster.length>=6||phase==='play'){c.send({t:'no',why:phase==='play'?'Game already running. Join after this round.':'Room is full (6).'});return}
-    who={id:nextId++,name:clean(m.name),c,seen:performance.now(),drop:()=>{gone();c.close()}};roster.push(who);conns.push(c);c.send({t:'you',id:who.id,code});refreshLobby()}
+   if(m.t==='join'&&!who){if(locked||roster.length>=6||phase==='play'){c.send({t:'no',why:phase==='play'?'Game already running. Join after this round.':locked?'The host has locked this room.':'Room is full (6).'});return}
+    who={id:nextId++,name:clean(m.name),c,seen:performance.now(),drop:()=>{gone();c.close()},
+     kick:()=>{locked=true;c.send({t:'no',why:'The host removed you from the room.'});gone();setTimeout(()=>c.close(),500)}};settle(); // locks too, or the same person could walk straight back in with the code
+    roster.push(who);conns.push(c);c.send({t:'you',id:who.id,code});refreshLobby()}
    else if(who&&phase==='play'){const p=P.find(q=>q.id===who.id);if(!p)return;
     if(m.t==='in'){p.ix=Number.isFinite(m.x)?Math.max(-1,Math.min(1,m.x)):0;p.iz=Number.isFinite(m.z)?Math.max(-1,Math.min(1,m.z)):0;p.dig=!!m.d}else if(m.t==='fire')fireFor(p)}});
-  const gone=()=>{if(!who)return;roster=roster.filter(r=>r!==who);conns=conns.filter(q=>q!==c);const p=P.find(q=>q.id===who.id);if(p)p.gone=true;if(phase==='play')say(who.name+' left');who=null;if(phase!=='play')refreshLobby()};
+  const gone=()=>{settle();if(!who)return;roster=roster.filter(r=>r!==who);conns=conns.filter(q=>q!==c);const p=P.find(q=>q.id===who.id);if(p)p.gone=true;if(phase==='play')say(who.name+' left');who=null;if(phase!=='play')refreshLobby()};
   c.on('close',gone);c.on('error',gone)})}
-function join(){const code=$('rc').value.trim();if(!/^\d{4}$/.test(code)){$('err').textContent='Enter the 4-digit room code';return}
+function join(){const code=$('rc').value.trim().toUpperCase();if(!/^[A-Z]{6}$/.test(code)){$('err').textContent='Enter the 6-letter room code';return}
  leave();unlock();$('err').textContent='Joining…';const timer=setTimeout(()=>{if(phase==='menu')fail('Could not connect. Check the code and internet.')},12000);
  peer=new Peer(window.PEER_OPTS||{});
  peer.on('error',()=>{clearTimeout(timer);if(phase==='menu')fail('Room not found or network blocked it.')});
- peer.on('open',()=>{hostConn=peer.connect(PREFIX+code,{reliable:true});
+ peer.on('open',()=>{hostConn=peer.connect(PREFIX+code,{reliable:true,serialization:'json'});
   hostConn.on('open',()=>hostConn.send({t:'join',name:clean($('n0').value)}));
   hostConn.on('close',()=>{if(phase!=='menu')fail('The host left the game.')});
-  hostConn.on('data',m=>{heard=performance.now();if(m.t==='you'){clearTimeout(timer);$('err').textContent='';myId=m.id;phase='lobby';$('code').textContent=m.code}
-   else if(m.t==='no'){clearTimeout(timer);fail(m.why)}
-   else if(m.t==='lobby'){phase='lobby';drawLobby(m)}
-   else if(m.t==='go')beginView()
-   else if(m.t==='s')apply(m)
-   else if(m.t==='end')board(m.rows)})})}
+  hostConn.on('data',m=>{if(!m||typeof m!=='object')return;heard=performance.now();if(m.t==='you'){if(!int(m.id,1,1e9))return;clearTimeout(timer);$('err').textContent='';myId=m.id;phase='lobby';$('code').textContent=code}
+   else if(m.t==='no'){clearTimeout(timer);fail(typeof m.why==='string'?m.why.slice(0,80):'Could not join.')}
+   else if(m.t==='lobby'){const ids=rows(m.ids,6).filter(i=>int(i,0,1e9));if(!myId||!ids.length)return;phase='lobby';drawLobby({ids,names:ids.map((_,i)=>clean(m.names?.[i]))})}
+   else if(m.t==='go'){if(myId)beginView()}
+   else if(m.t==='s'){if(phase==='play')apply(okSnap(m))}
+   else if(m.t==='end')board(rows(m.rows,6).map(p=>({id:p.id,n:clean(p.n),hit:num(p.hit),hurt:num(p.hurt),gift:num(p.gift)})))})})}
+// Another phone sent this, so only well-formed values are used. A faulty or altered game must not break this one.
+const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,num=(v,m=1e6)=>Number.isFinite(v)?Math.max(-m,Math.min(m,v)):0,rows=(v,n)=>Array.isArray(v)?v.slice(0,n).filter(q=>q!==null&&q!==undefined):[];
+const things=(v,n)=>rows(v,n).filter(o=>int(o.id,0,1e9));
+const okSnap=s=>({left:num(s.left),
+ p:things(s.p,6).map(p=>({id:p.id,ci:int(p.ci,0,5)?p.ci:0,n:clean(p.n),x:num(p.x,50),z:num(p.z,50),a:num(p.a),has:!!p.has,make:num(p.make),cr:!!p.cr,mv:!!p.mv,st:!!p.st,sf:!!p.sf,hit:num(p.hit),hurt:num(p.hurt),gift:num(p.gift)})),
+ b:things(s.b,60).map(b=>({id:b.id,x:num(b.x,50),z:num(b.z,50),big:!!b.big})),m:things(s.m,12).map(m=>({id:m.id,x:num(m.x,50),z:num(m.z,50),dig:num(m.dig,1)})),
+ ev:rows(s.ev,40).map(e=>({k:e.k,id:e.id,by:e.by,to:e.to,text:typeof e.text==='string'?e.text.slice(0,40):''}))});
 // ---- host simulation ----
 function mound(){let x,z,n=0;do{x=Math.random()*14-7;z=Math.random()*20-10;n++}while(n<40&&[...solid,...mounds].some(q=>Math.hypot(q.x-x,q.z-z)<2.4));mounds.push({id:moundId++,x,z,dig:0})}
 let events=[],respawn=[];
@@ -170,8 +192,8 @@ $('mk').onclick=()=>{if(!$('n0').value.trim()){$('err').textContent='Enter your 
 $('jn').onclick=()=>{if(!$('n0').value.trim()){$('err').textContent='Enter your name';return}document.activeElement.blur();join()};
 $('tm').onclick=e=>{const b=e.target.closest('button');if(!b||!isHost)return;[...$('tm').children].forEach(q=>q.classList.toggle('on',q===b));mins=+b.dataset.v};
 $('start').onclick=startGame;$('again').onclick=()=>{phase='lobby';refreshLobby()};
-$('inv').onclick=()=>{const url=location.origin+location.pathname+'?room='+$('code').textContent,text='Snow Fight! Room '+$('code').textContent;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard?.writeText(url).then(()=>$('inv').textContent='Link copied ✓')};
-const q=new URLSearchParams(location.search).get('room');if(/^\d{4}$/.test(q||'')){$('rc').value=q;$('rc').hidden=$('make').hidden=true;$('inv2').hidden=$('own').hidden=false;$('inv2').textContent='🎉 You are invited to room '+q;$('jn').textContent='Join game'}
+$('inv').onclick=()=>{const url=location.origin+location.pathname+'#'+$('code').textContent,text='Snow Fight! Room '+$('code').textContent;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard?.writeText(url).then(()=>$('inv').textContent='Link copied ✓')};
+const q=(/^#([A-Za-z]{6})$/.exec(location.hash)||[])[1]?.toUpperCase();if(q){$('rc').value=q;$('rc').hidden=$('make').hidden=true;$('inv2').hidden=$('own').hidden=false;$('inv2').textContent='🎉 You are invited to room '+q;$('jn').textContent='Join game'}
 $('own').onclick=()=>{$('rc').value='';$('rc').hidden=$('make').hidden=false;$('inv2').hidden=$('own').hidden=true;$('jn').textContent='Join'};
 $('bh').addEventListener('pointerdown',e=>{e.stopPropagation();if(!me)return;if(me.has){if(isHost)fireFor(P.find(p=>p.id===0));else hostConn.send({t:'fire'})}else digging=true});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>$('bh').addEventListener(n,()=>digging=false));
