@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chhupo Rustam</title>
-<meta name="description" content="A party word game for 3 to 12 friends, in English or Gujarati. Play online from anywhere, or pass one phone around.">
+<meta name="description" content="A party word game for 3 to 12 friends, in English, Gujarati or Hindi. Play online from anywhere, or pass one phone around.">
 <meta property="og:title" content="Chhupo Rustam">
 <meta property="og:description" content="Tap to join the game. No account needed.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; worker-src blob:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; base-uri 'none'; form-action 'none'">
@@ -11,18 +11,19 @@
 <meta name="theme-color" content="#b80f3a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%23ffc52e'/%3E%3Cpath d='M10 46c18-14 38-9 50 2 12-11 32-16 50-2 0 31-32 45-50 18C42 91 10 77 10 46Z' fill='%233a0716'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@600;800&family=Hind+Vadodara:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Baloo+Bhai+2:wght@600;800&family=Hind:wght@400;600&family=Hind+Vadodara:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light;--red:#b80f3a;--deep:#8a0629;--gold:#ffc52e;--ink:#3a0716;--paper:#fff4dc}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--red) radial-gradient(#d43a5e 2px,transparent 2.6px) 0 0/26px 26px;color:#fff;font:17px/1.5 'Hind Vadodara','Noto Sans Gujarati',sans-serif;overflow-x:clip}
+body{margin:0;background:var(--red) radial-gradient(#d43a5e 2px,transparent 2.6px) 0 0/26px 26px;color:#fff;font:17px/1.5 'Hind Vadodara',Hind,'Noto Sans Gujarati','Noto Sans Devanagari',sans-serif;overflow-x:clip}
 #app{max-width:620px;min-height:100%;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
-h1,h2,button,.word,.big{font-family:'Baloo Bhai 2','Noto Sans Gujarati',sans-serif}
+h1,h2,button,.word,.big{font-family:'Baloo Bhai 2','Baloo 2','Noto Sans Gujarati','Noto Sans Devanagari',sans-serif}
 h1{font-size:clamp(34px,10vw,50px);line-height:1.08;margin:0;font-weight:800;text-align:center;outline:0;overflow-wrap:anywhere}
 h2{font-size:21px;line-height:1.2;margin:0 0 10px;font-weight:800}
 p{margin:0}.mid{text-align:center}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+.langs{flex:none;flex-wrap:nowrap;gap:6px;margin-inline-start:auto}.langs button{padding:8px 11px;font-size:16px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 button{font-size:17px;font-weight:600;line-height:1.2;min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 3px #fff}
 button:disabled{opacity:.45;cursor:default}
@@ -35,7 +36,7 @@ button[aria-pressed=true]{background:var(--ink)!important;color:#fff!important}b
 .opt{display:grid;gap:8px;margin-top:18px}.opt:first-of-type{margin-top:0}.opt small{font-size:15px}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto 44px;gap:8px;align-items:center;margin-bottom:8px}
 .row svg{width:40px;height:44px}
-input{font:600 17px 'Hind Vadodara',sans-serif;width:100%;min-height:44px;border:2px solid #dcb876;border-radius:12px;padding:6px 12px;background:#fff;color:var(--ink)}
+input{font:600 17px 'Hind Vadodara',Hind,sans-serif;width:100%;min-height:44px;border:2px solid #dcb876;border-radius:12px;padding:6px 12px;background:#fff;color:var(--ink)}
 .pts{font-weight:600;min-width:28px;text-align:right}
 .hero{display:flex;justify-content:center;margin:0 -16px;height:clamp(150px,42vw,230px);overflow:hidden;align-items:flex-end;border-bottom:8px solid var(--gold)}
 .hero svg{height:86%;flex:none;margin:0 -9px}.hero svg:nth-child(3){height:100%;z-index:1}
@@ -44,7 +45,7 @@ input{font:600 17px 'Hind Vadodara',sans-serif;width:100%;min-height:44px;border
 #card{width:100%;min-height:min(330px,48vh);background:var(--gold);color:var(--ink);border-radius:26px;border:8px solid var(--paper);display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:20px}
 #card.open{background:var(--paper)}#card svg{height:140px;pointer-events:none}
 .word{font-size:clamp(34px,11vw,54px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
-.sub{font:600 21px/1.35 'Hind Vadodara',sans-serif}
+.sub{font:600 21px/1.35 'Hind Vadodara',Hind,sans-serif}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
 .grid button,.who{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:16px;overflow-wrap:anywhere;text-align:center;background:var(--paper);color:var(--ink)}
 .grid button[aria-pressed=true]{background:var(--gold)!important;color:var(--ink)!important;outline:4px solid #fff}
@@ -55,7 +56,7 @@ input{font:600 17px 'Hind Vadodara',sans-serif;width:100%;min-height:44px;border
 .order li{background:var(--deep);border-radius:12px;padding:6px 12px;overflow-wrap:anywhere}
 .order li:first-child{background:var(--gold);color:var(--ink);font-weight:600}
 .score{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e6c98f}.score svg{height:38px}
-summary{font:800 20px 'Baloo Bhai 2',sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+summary{font:800 20px 'Baloo Bhai 2','Baloo 2',sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
 summary::after{content:'+';margin-inline-start:auto;font-size:26px}details[open] summary::after{content:'–'}
 details ol{margin:4px 0 0;padding-inline-start:22px;display:grid;gap:6px}
 </style>
@@ -71,7 +72,7 @@ const T={
 en:{title:'Chhupo Rustam',tag:'One phone, one secret word, one bluffer.',players:'Players',add:'Add player',player:'Player',remove:'Remove',
  rules:'Round settings',imps:'Chors',mode:'What the chor sees',classic:'“You are the chor”',decoy:'A similar word',
  classicD:'The chor knows, and has to bluff.',decoyD:'Nobody is told. The chor may not know it is them.',
- hint:'Give the chor the category as a hint',both:'Show words in both languages',on:'On',off:'Off',timer:'Discussion timer',min:'{n} min',
+ hint:'Give the chor the category as a hint',both:'Show words in all languages',on:'On',off:'Off',timer:'Discussion timer',min:'{n} min',
  cats:'Word categories',start:'Start round',need:'You need at least 3 players.',needCat:'Pick at least one category.',how:'How to play',
  steps:['Pass the phone around. Each player holds the card to see their word, alone.','Everyone gets the same word, except the chor.','Take turns saying one clue each. Too obvious helps the chor, too vague looks suspicious.','After one or two rounds of clues, talk it over and vote.','If you catch the chor, they get one guess at the word to steal the win.'],
  points:'Points: 1 to each other player if the group wins, 2 to each chor if they win.',
@@ -93,7 +94,7 @@ en:{title:'Chhupo Rustam',tag:'One phone, one secret word, one bluffer.',players
 gu:{title:'છૂપો રુસ્તમ',tag:'એક ફોન, એક ગુપ્ત શબ્દ, એક ઢોંગી.',players:'ખેલાડીઓ',add:'ખેલાડી ઉમેરો',player:'ખેલાડી',remove:'કાઢી નાખો',
  rules:'રમતના નિયમો',imps:'કેટલા ચોર',mode:'ચોરને શું દેખાય',classic:'“તમે ચોર છો”',decoy:'મળતો આવતો શબ્દ',
  classicD:'ચોરને ખબર હોય છે અને તેણે ઢોંગ કરવાનો છે.',decoyD:'કોઈને કહેવામાં આવતું નથી. ચોરને પોતાને પણ ખબર ન હોય.',
- hint:'ચોરને સંકેત તરીકે વિભાગ બતાવો',both:'શબ્દ બંને ભાષામાં બતાવો',on:'ચાલુ',off:'બંધ',timer:'ચર્ચાનો સમય',min:'{n} મિનિટ',
+ hint:'ચોરને સંકેત તરીકે વિભાગ બતાવો',both:'શબ્દ બધી ભાષામાં બતાવો',on:'ચાલુ',off:'બંધ',timer:'ચર્ચાનો સમય',min:'{n} મિનિટ',
  cats:'શબ્દોના વિભાગ',start:'રમત શરૂ કરો',need:'ઓછામાં ઓછા 3 ખેલાડી જોઈએ.',needCat:'ઓછામાં ઓછો એક વિભાગ પસંદ કરો.',how:'કેવી રીતે રમવું',
  steps:['ફોન વારાફરતી બધાને આપો. દરેક ખેલાડી કાર્ડ દબાવી રાખીને એકલા પોતાનો શબ્દ જુએ.','ચોર સિવાય બધાને એક જ શબ્દ મળે છે.','વારાફરતી દરેક જણ એક સંકેત બોલે. બહુ સહેલો સંકેત ચોરને મદદ કરે, બહુ અસ્પષ્ટ સંકેત શંકા ઊભી કરે.','સંકેતના એક કે બે રાઉન્ડ પછી ચર્ચા કરો અને મત આપો.','ચોર પકડાય તો તેને શબ્દ ધારવાની એક તક મળે. સાચું ધારે તો તે જીતે.'],
  points:'પોઇન્ટ: ટીમ જીતે તો બાકીના દરેક ખેલાડીને 1, ચોર જીતે તો દરેક ચોરને 2.',
@@ -111,98 +112,121 @@ gu:{title:'છૂપો રુસ્તમ',tag:'એક ફોન, એક ગુ
  mid:'હમણાં એક રાઉન્ડ ચાલે છે. તમે આગળના રાઉન્ડમાં જોડાશો.',yourTurn:'તમારો વારો: એક સંકેત આપો',turn:'{n} સંકેત આપે છે',send:'સંકેત મોકલો',clueIn:'એક શબ્દ કે ટૂંકો સંકેત',clues:'અત્યાર સુધીના સંકેત',skip:'{n} ને છોડીને આગળ વધો',none:'સંકેત નથી',
  pick:'જેના પર શંકા હોય તે ખેલાડીને પસંદ કરો અને મત મોકલો.',pickN:'જેમના પર શંકા હોય તે {n} ખેલાડી પસંદ કરો અને મત મોકલો.',sendV:'મત મોકલો',waitV:'આમના મત બાકી છે: {n}',countV:'હમણાં જ મત ગણો',
  choose:'તમે પકડાઈ ગયા! જીતવા માટે બધાનો શબ્દ પસંદ કરો.',guessing:'{n} પકડાઈ ગયા અને હવે શબ્દ ધારે છે.',giveUp:'ધારવાનું બંધ કરો',votes:'મત',guessed:'ચોરે ધાર્યું: {n}',
- dealer:'આ રાઉન્ડ શરૂ કરનાર {n} હાજર નથી. રાહ જુઓ અથવા રાઉન્ડ બંધ કરો.',leave:'રમત છોડો'}};
+ dealer:'આ રાઉન્ડ શરૂ કરનાર {n} હાજર નથી. રાહ જુઓ અથવા રાઉન્ડ બંધ કરો.',leave:'રમત છોડો'},
+hi:{title:'छुपा रुस्तम',tag:'एक फ़ोन, एक गुप्त शब्द, एक ढोंगी।',players:'खिलाड़ी',add:'खिलाड़ी जोड़ें',player:'खिलाड़ी',remove:'हटाएँ',
+ rules:'खेल के नियम',imps:'कितने चोर',mode:'चोर को क्या दिखे',classic:'“आप चोर हैं”',decoy:'मिलता-जुलता शब्द',
+ classicD:'चोर को पता होता है और उसे ढोंग करना है।',decoyD:'किसी को बताया नहीं जाता। चोर को खुद भी शायद पता न हो।',
+ hint:'चोर को संकेत के तौर पर श्रेणी दिखाएँ',both:'शब्द सभी भाषाओं में दिखाएँ',on:'चालू',off:'बंद',timer:'चर्चा का समय',min:'{n} मिनट',
+ cats:'शब्दों की श्रेणियाँ',start:'खेल शुरू करें',need:'कम से कम 3 खिलाड़ी चाहिए।',needCat:'कम से कम एक श्रेणी चुनें।',how:'कैसे खेलें',
+ steps:['फ़ोन बारी-बारी से सबको दें। हर खिलाड़ी कार्ड दबाकर रखे और अकेले अपना शब्द देखे।','चोर को छोड़कर सबको एक ही शब्द मिलता है।','बारी-बारी से हर कोई एक संकेत दे। बहुत आसान संकेत चोर की मदद करता है, बहुत अस्पष्ट संकेत शक पैदा करता है।','संकेत के एक या दो राउंड के बाद चर्चा करें और वोट दें।','चोर पकड़ा जाए तो उसे शब्द का अंदाज़ा लगाने का एक मौका मिलता है। सही हुआ तो वह जीत जाता है।'],
+ points:'अंक: टीम जीते तो बाकी हर खिलाड़ी को 1, चोर जीते तो हर चोर को 2।',
+ pass:'फ़ोन इन्हें दें',hold:'कार्ड देखने के लिए दबाकर रखें',again:'भूल गए हों तो फिर दबाएँ',let:'छुपाने के लिए छोड़ दें',your:'आपका गुप्त शब्द',
+ you:'आप चोर हैं',cat:'श्रेणी: {n}',bluff:'संकेत सुनें और सबमें घुल-मिल जाएँ।',next:'हो गया, अब {n}',ready:'हो गया, संकेत शुरू करें',of:'{m} में से {n}',
+ clue:'संकेत दें',clueD:'इस क्रम में हर कोई एक संकेत दे। शुरुआत: {n}।',tstart:'समय शुरू करें',tpause:'रोकें',treset:'फिर से',up:'समय पूरा हुआ। अब वोट दें।',toVote:'वोट देने जाएँ',
+ vote:'चोर कौन है?',voteD:'बोलकर वोट दें, फिर सबसे ज़्यादा वोट वाले खिलाड़ी को चुनें।',voteN:'बोलकर वोट दें, फिर सबसे ज़्यादा वोट वाले {n} खिलाड़ी चुनें।',reveal:'जवाब दिखाएँ',
+ caught:'चोर पकड़ा गया!',caughtN:'सभी चोर पकड़े गए!',last:'आखिरी मौका, {n}: बताइए, सबका शब्द क्या था?',peek:'शब्द अभी छुपा हुआ है। अंदाज़ा लगाने के बाद साथ में देखें।',
+ show:'शब्द दिखाएँ',right:'सही अंदाज़ा',wrong:'गलत अंदाज़ा',group:'टीम जीत गई!',imp:'चोर जीत गया!',impN:'चोर जीत गए!',
+ word:'गुप्त शब्द था',dec:'चोर का शब्द था: {n}',was:'चोर थे',were:'चोर थे',scores:'स्कोर',again2:'अगला राउंड',edit:'खिलाड़ी या नियम बदलें',reset:'स्कोर शून्य करें',end:'राउंड बंद करें',sure:'बंद करने के लिए फिर दबाएँ',
+ online:'ऑनलाइन खेलें',onlineD:'हर कोई अपने फ़ोन पर, कहीं से भी।',oneD:'या एक ही फ़ोन बारी-बारी से देकर खेलें:',onTitle:'ऑनलाइन खेलें',back:'एक फ़ोन वाला खेल',wait:'जुड़ रहा है…',
+ lost:'कनेक्शन टूट गया। फिर कोशिश हो रही है…',
+ name:'आपका नाम',join:'खेल में जुड़ें',invite:'दोस्तों को लिंक भेजें। वे लिंक खोलकर नाम लिखें और जुड़ जाएँ। किसी अकाउंट की ज़रूरत नहीं।',call:'साथ में ग्रुप कॉल भी शुरू करें, ताकि संकेतों पर चर्चा हो सके।',
+ here:'जुड़े हुए खिलाड़ी ({n})',me:'आप',away:'मौजूद नहीं',need2:'कम से कम 3 खिलाड़ियों का इंतज़ार है।',max:'एक राउंड में ज़्यादा से ज़्यादा 12 खिलाड़ी खेल सकते हैं।',whose:'जो खेल शुरू करे, उसके नियम लागू होंगे।',rounds:'संकेत',r0:'कॉल पर बोलें',r1:'हर कोई 1 लिखे',r2:'हर कोई 2 लिखे',code:'रूम कोड',share:'दोस्तों को लिंक भेजें',joinH:'रूम {n} में जुड़ें',create:'रूम बनाएँ',createI:'इसके बजाय नया रूम बनाएँ',byCode:'मेरे पास रूम कोड है',codeW:'रूम बनाने वाले दोस्त से कोड लें।',codeT:'कोड में 6 अक्षर या अंक होने चाहिए।',nameT:'पहले अपना नाम लिखें।',alone:'इस रूम में अभी कोई और नहीं है। अगर दोस्त यहाँ होने चाहिए, तो कोड फिर जाँचें।',copied:'लिंक कॉपी हो गया',callC:'कॉल पर इस क्रम में हर कोई एक संकेत बोले। शुरुआत: {n}।',waitC:'चर्चा पूरी होने पर {n} वोटिंग शुरू करेंगे।',
+ mid:'अभी एक राउंड चल रहा है। आप अगले राउंड में जुड़ेंगे।',yourTurn:'आपकी बारी: एक संकेत दें',turn:'संकेत की बारी: {n}',send:'संकेत भेजें',clueIn:'एक शब्द या छोटा संकेत',clues:'अब तक के संकेत',skip:'{n} को छोड़कर आगे बढ़ें',none:'कोई संकेत नहीं',
+ pick:'जिस खिलाड़ी पर शक हो उसे चुनें, फिर वोट भेजें।',pickN:'जिन {n} खिलाड़ियों पर शक हो उन्हें चुनें, फिर वोट भेजें।',sendV:'वोट भेजें',waitV:'इनके वोट बाकी हैं: {n}',countV:'अभी वोट गिनें',
+ choose:'आप पकड़े गए! जीतने के लिए सबका शब्द चुनें।',guessing:'{n} पकड़े गए और अब शब्द का अंदाज़ा लगा रहे हैं।',giveUp:'अंदाज़ा लगाना बंद करें',votes:'वोट',guessed:'चोर का अंदाज़ा: {n}',
+ dealer:'यह राउंड शुरू करने वाले {n} मौजूद नहीं हैं। इंतज़ार करें या राउंड बंद करें।',leave:'रूम छोड़ें'}};
 
-// ---------- Words. Each line is a pair of similar words: English|Gujarati|English|Gujarati.
+// ---------- Words. Each line is a pair of similar words: English|Gujarati|Hindi|English|Gujarati|Hindi.
 // Either one can be the secret word; the other is the chor's word in "similar word" mode. ----------
 const W=[
-{en:'Food and drink',gu:'ખાણી-પીણી',w:`Dhokla|ઢોકળા|Khandvi|ખાંડવી
-Pizza|પિઝા|Burger|બર્ગર
-Samosa|સમોસા|Kachori|કચોરી
-Khichdi|ખીચડી|Pulao|પુલાવ
-Roti|રોટલી|Paratha|પરોઠા
-Ice cream|આઇસક્રીમ|Kulfi|કુલ્ફી
-Tea|ચા|Coffee|કોફી
-Jalebi|જલેબી|Gulab jamun|ગુલાબજાંબુ
-Pani puri|પાણીપૂરી|Bhel puri|ભેળપૂરી
-Buttermilk|છાશ|Lassi|લસ્સી`},
-{en:'Fruit and vegetables',gu:'ફળ અને શાકભાજી',w:`Mango|કેરી|Papaya|પપૈયું
-Banana|કેળું|Chikoo|ચીકુ
-Apple|સફરજન|Guava|જામફળ
-Orange|નારંગી|Lemon|લીંબુ
-Watermelon|તરબૂચ|Muskmelon|ટેટી
-Potato|બટાકા|Onion|ડુંગળી
-Tomato|ટામેટું|Chilli|મરચું
-Carrot|ગાજર|Radish|મૂળો
-Grapes|દ્રાક્ષ|Pomegranate|દાડમ
-Okra|ભીંડા|Aubergine|રીંગણ`},
-{en:'Animals',gu:'પશુ-પક્ષી',w:`Lion|સિંહ|Tiger|વાઘ
-Dog|કૂતરો|Cat|બિલાડી
-Cow|ગાય|Buffalo|ભેંસ
-Elephant|હાથી|Rhino|ગેંડો
-Parrot|પોપટ|Peacock|મોર
-Horse|ઘોડો|Camel|ઊંટ
-Monkey|વાંદરો|Bear|રીંછ
-Crocodile|મગર|Snake|સાપ
-Butterfly|પતંગિયું|Bee|મધમાખી
-Rabbit|સસલું|Squirrel|ખિસકોલી`},
-{en:'Places',gu:'સ્થળો',w:`School|શાળા|Library|પુસ્તકાલય
-Beach|દરિયાકિનારો|River|નદી
-Airport|એરપોર્ટ|Railway station|રેલવે સ્ટેશન
-Temple|મંદિર|Palace|મહેલ
-Cinema|સિનેમા|Stadium|સ્ટેડિયમ
-Village|ગામ|City|શહેર
-Zoo|પ્રાણીસંગ્રહાલય|Circus|સર્કસ
-Hotel|હોટેલ|Hospital|હોસ્પિટલ
-Market|બજાર|Mall|મોલ
-Mountain|પર્વત|Desert|રણ`},
-{en:'Things at home',gu:'ઘરની વસ્તુઓ',w:`Pillow|ઓશીકું|Blanket|ધાબળો
-Fan|પંખો|Fridge|ફ્રિજ
-Mirror|અરીસો|Window|બારી
-Spoon|ચમચી|Knife|છરી
-Clock|ઘડિયાળ|Calendar|કૅલેન્ડર
-Broom|સાવરણી|Bucket|ડોલ
-Television|ટીવી|Radio|રેડિયો
-Umbrella|છત્રી|Raincoat|રેઇનકોટ
-Key|ચાવી|Lock|તાળું
-Chair|ખુરશી|Bed|પલંગ`},
-{en:'Festivals and games',gu:'તહેવારો અને રમતો',w:`Diwali|દિવાળી|Holi|હોળી
-Kite|પતંગ|Balloon|ફુગ્ગો
-Navratri|નવરાત્રિ|Wedding|લગ્ન
-Birthday|જન્મદિવસ|New Year|નવું વર્ષ
-Janmashtami|જન્માષ્ટમી|Raksha Bandhan|રક્ષાબંધન
-Cricket|ક્રિકેટ|Football|ફૂટબૉલ
-Chess|ચેસ|Carrom|કેરમ
-Firecracker|ફટાકડા|Diya|દીવો
-Hide and seek|સંતાકૂકડી|Kho-kho|ખો-ખો
-Magic show|જાદુનો ખેલ|Puppet show|કઠપૂતળીનો ખેલ`},
-{en:'Jobs',gu:'વ્યવસાય',w:`Doctor|ડૉક્ટર|Nurse|નર્સ
-Teacher|શિક્ષક|Principal|આચાર્ય
-Police|પોલીસ|Soldier|સૈનિક
-Cook|રસોઇયો|Waiter|વેઇટર
-Farmer|ખેડૂત|Gardener|માળી
-Driver|ડ્રાઇવર|Pilot|પાઇલટ
-Barber|વાળંદ|Tailor|દરજી
-Carpenter|સુથાર|Blacksmith|લુહાર
-Singer|ગાયક|Actor|અભિનેતા
-Postman|ટપાલી|Shopkeeper|દુકાનદાર`},
-{en:'Travel and nature',gu:'મુસાફરી અને કુદરત',w:`Car|કાર|Bus|બસ
-Train|ટ્રેન|Metro|મેટ્રો
-Bicycle|સાઇકલ|Motorbike|મોટરસાઇકલ
-Auto rickshaw|રિક્ષા|Taxi|ટૅક્સી
-Aeroplane|વિમાન|Helicopter|હેલિકોપ્ટર
-Boat|હોડી|Ship|જહાજ
-Rain|વરસાદ|Snow|બરફ
-Sun|સૂર્ય|Moon|ચંદ્ર
-Tree|ઝાડ|Flower|ફૂલ
-Lightning|વીજળી|Rainbow|મેઘધનુષ્ય`}
+{en:'Food and drink',gu:'ખાણી-પીણી',hi:'खाना-पीना',w:`Dhokla|ઢોકળા|ढोकला|Khandvi|ખાંડવી|खांडवी
+Pizza|પિઝા|पिज़्ज़ा|Burger|બર્ગર|बर्गर
+Samosa|સમોસા|समोसा|Kachori|કચોરી|कचौरी
+Khichdi|ખીચડી|खिचड़ी|Pulao|પુલાવ|पुलाव
+Roti|રોટલી|रोटी|Paratha|પરોઠા|पराठा
+Ice cream|આઇસક્રીમ|आइसक्रीम|Kulfi|કુલ્ફી|कुल्फी
+Tea|ચા|चाय|Coffee|કોફી|कॉफ़ी
+Jalebi|જલેબી|जलेबी|Gulab jamun|ગુલાબજાંબુ|गुलाब जामुन
+Pani puri|પાણીપૂરી|पानी पूरी|Bhel puri|ભેળપૂરી|भेल पूरी
+Buttermilk|છાશ|छाछ|Lassi|લસ્સી|लस्सी`},
+{en:'Fruit and vegetables',gu:'ફળ અને શાકભાજી',hi:'फल और सब्ज़ियाँ',w:`Mango|કેરી|आम|Papaya|પપૈયું|पपीता
+Banana|કેળું|केला|Chikoo|ચીકુ|चीकू
+Apple|સફરજન|सेब|Guava|જામફળ|अमरूद
+Orange|નારંગી|संतरा|Lemon|લીંબુ|नींबू
+Watermelon|તરબૂચ|तरबूज|Muskmelon|ટેટી|खरबूजा
+Potato|બટાકા|आलू|Onion|ડુંગળી|प्याज़
+Tomato|ટામેટું|टमाटर|Chilli|મરચું|मिर्च
+Carrot|ગાજર|गाजर|Radish|મૂળો|मूली
+Grapes|દ્રાક્ષ|अंगूर|Pomegranate|દાડમ|अनार
+Okra|ભીંડા|भिंडी|Aubergine|રીંગણ|बैंगन`},
+{en:'Animals',gu:'પશુ-પક્ષી',hi:'पशु-पक्षी',w:`Lion|સિંહ|शेर|Tiger|વાઘ|बाघ
+Dog|કૂતરો|कुत्ता|Cat|બિલાડી|बिल्ली
+Cow|ગાય|गाय|Buffalo|ભેંસ|भैंस
+Elephant|હાથી|हाथी|Rhino|ગેંડો|गैंडा
+Parrot|પોપટ|तोता|Peacock|મોર|मोर
+Horse|ઘોડો|घोड़ा|Camel|ઊંટ|ऊँट
+Monkey|વાંદરો|बंदर|Bear|રીંછ|भालू
+Crocodile|મગર|मगरमच्छ|Snake|સાપ|साँप
+Butterfly|પતંગિયું|तितली|Bee|મધમાખી|मधुमक्खी
+Rabbit|સસલું|खरगोश|Squirrel|ખિસકોલી|गिलहरी`},
+{en:'Places',gu:'સ્થળો',hi:'जगहें',w:`School|શાળા|स्कूल|Library|પુસ્તકાલય|पुस्तकालय
+Beach|દરિયાકિનારો|समुद्र तट|River|નદી|नदी
+Airport|એરપોર્ટ|हवाई अड्डा|Railway station|રેલવે સ્ટેશન|रेलवे स्टेशन
+Temple|મંદિર|मंदिर|Palace|મહેલ|महल
+Cinema|સિનેમા|सिनेमा|Stadium|સ્ટેડિયમ|स्टेडियम
+Village|ગામ|गाँव|City|શહેર|शहर
+Zoo|પ્રાણીસંગ્રહાલય|चिड़ियाघर|Circus|સર્કસ|सर्कस
+Hotel|હોટેલ|होटल|Hospital|હોસ્પિટલ|अस्पताल
+Market|બજાર|बाज़ार|Mall|મોલ|मॉल
+Mountain|પર્વત|पहाड़|Desert|રણ|रेगिस्तान`},
+{en:'Things at home',gu:'ઘરની વસ્તુઓ',hi:'घर की चीज़ें',w:`Pillow|ઓશીકું|तकिया|Blanket|ધાબળો|कंबल
+Fan|પંખો|पंखा|Fridge|ફ્રિજ|फ्रिज
+Mirror|અરીસો|आईना|Window|બારી|खिड़की
+Spoon|ચમચી|चम्मच|Knife|છરી|चाकू
+Clock|ઘડિયાળ|घड़ी|Calendar|કૅલેન્ડર|कैलेंडर
+Broom|સાવરણી|झाड़ू|Bucket|ડોલ|बाल्टी
+Television|ટીવી|टीवी|Radio|રેડિયો|रेडियो
+Umbrella|છત્રી|छाता|Raincoat|રેઇનકોટ|रेनकोट
+Key|ચાવી|चाबी|Lock|તાળું|ताला
+Chair|ખુરશી|कुर्सी|Bed|પલંગ|पलंग`},
+{en:'Festivals and games',gu:'તહેવારો અને રમતો',hi:'त्योहार और खेल',w:`Diwali|દિવાળી|दिवाली|Holi|હોળી|होली
+Kite|પતંગ|पतंग|Balloon|ફુગ્ગો|गुब्बारा
+Navratri|નવરાત્રિ|नवरात्रि|Wedding|લગ્ન|शादी
+Birthday|જન્મદિવસ|जन्मदिन|New Year|નવું વર્ષ|नया साल
+Janmashtami|જન્માષ્ટમી|जन्माष्टमी|Raksha Bandhan|રક્ષાબંધન|रक्षाबंधन
+Cricket|ક્રિકેટ|क्रिकेट|Football|ફૂટબૉલ|फ़ुटबॉल
+Chess|ચેસ|शतरंज|Carrom|કેરમ|कैरम
+Firecracker|ફટાકડા|पटाखे|Diya|દીવો|दीया
+Hide and seek|સંતાકૂકડી|लुका-छिपी|Kho-kho|ખો-ખો|खो-खो
+Magic show|જાદુનો ખેલ|जादू का खेल|Puppet show|કઠપૂતળીનો ખેલ|कठपुतली का खेल`},
+{en:'Jobs',gu:'વ્યવસાય',hi:'पेशे',w:`Doctor|ડૉક્ટર|डॉक्टर|Nurse|નર્સ|नर्स
+Teacher|શિક્ષક|शिक्षक|Principal|આચાર્ય|प्रधानाचार्य
+Police|પોલીસ|पुलिस|Soldier|સૈનિક|सैनिक
+Cook|રસોઇયો|रसोइया|Waiter|વેઇટર|वेटर
+Farmer|ખેડૂત|किसान|Gardener|માળી|माली
+Driver|ડ્રાઇવર|ड्राइवर|Pilot|પાઇલટ|पायलट
+Barber|વાળંદ|नाई|Tailor|દરજી|दर्ज़ी
+Carpenter|સુથાર|बढ़ई|Blacksmith|લુહાર|लोहार
+Singer|ગાયક|गायक|Actor|અભિનેતા|अभिनेता
+Postman|ટપાલી|डाकिया|Shopkeeper|દુકાનદાર|दुकानदार`},
+{en:'Travel and nature',gu:'મુસાફરી અને કુદરત',hi:'यात्रा और प्रकृति',w:`Car|કાર|कार|Bus|બસ|बस
+Train|ટ્રેન|ट्रेन|Metro|મેટ્રો|मेट्रो
+Bicycle|સાઇકલ|साइकिल|Motorbike|મોટરસાઇકલ|मोटरसाइकिल
+Auto rickshaw|રિક્ષા|ऑटो रिक्शा|Taxi|ટૅક્સી|टैक्सी
+Aeroplane|વિમાન|हवाई जहाज़|Helicopter|હેલિકોપ્ટર|हेलीकॉप्टर
+Boat|હોડી|नाव|Ship|જહાજ|पानी का जहाज़
+Rain|વરસાદ|बारिश|Snow|બરફ|बर्फ़
+Sun|સૂર્ય|सूरज|Moon|ચંદ્ર|चाँद
+Tree|ઝાડ|पेड़|Flower|ફૂલ|फूल
+Lightning|વીજળી|आसमानी बिजली|Rainbow|મેઘધનુષ્ય|इंद्रधनुष`}
 ].map(c=>({...c,w:c.w.split('\n').map(l=>l.split('|'))}));
 
 // ---------- State ----------
 const linkCode=()=>(location.hash.match(/^#([A-Za-z0-9]{6})$/)?.[1]||'').toUpperCase(); // a friend's link carries the room code: …/Chhupo_Rustam/#ABCDEF
 const KEY='imposter-game-1',MAX=12,app=document.getElementById('app');
 const mk=(id,name='')=>({id,name,score:0});
-let S={lang:/^gu/i.test(navigator.language)?'gu':'en',players:[1,2,3,4].map(i=>mk(i)),nid:5,imps:1,mode:'classic',hint:true,both:true,mins:3,cats:W.map((_,i)=>i),rounds:0,used:[],phase:'setup',r:null};
+const LANGS=[['en','English'],['gu','ગુજરાતી'],['hi','हिन्दी']];
+let S={lang:LANGS.find(l=>navigator.language.toLowerCase().startsWith(l[0]))?.[0]||'en',players:[1,2,3,4].map(i=>mk(i)),nid:5,imps:1,mode:'classic',hint:true,both:true,mins:3,cats:W.map((_,i)=>i),rounds:0,used:[],phase:'setup',r:null};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const t=(k,v={})=>T[S.lang][k].replace(/\{(\w)\}/g,(_,x)=>v[x]);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -213,8 +237,9 @@ const hue=id=>parseInt(id,36)%30;
 const maxImps=(n=on()?Math.min(MAX,table().length):S.players.length)=>Math.max(1,Math.min(3,Math.floor((n-1)/2)));
 const rnd=n=>Math.floor(Math.random()*n);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-const word=(side,r=R())=>{const p=W[r.c].w[r.w],o=side*2;return S.lang=='gu'?[p[o+1],p[o]]:[p[o],p[o+1]]};
-const wordHTML=side=>{const [a,b]=word(side);return `<div class="word">${a}</div>${S.both?`<div class="sub">${b}</div>`:''}`};
+// A word in this player's language first, then in the others. Players in one room may use different languages.
+const word=(side,r=R())=>{const p=W[r.c].w[r.w].slice(side*3,side*3+3),i=LANGS.findIndex(l=>l[0]==S.lang);return [p[i],...p.filter((_,j)=>j!=i)]};
+const wordHTML=side=>{const [a,...b]=word(side);return `<div class="word">${a}</div>${S.both?`<div class="sub">${b.join(' · ')}</div>`:''}`};
 
 // ---------- Faces ----------
 const HAT=['#ffc52e','#17867d','#f26a2e','#6b2a6e','#f7efe0','#2f6fb0'],SKIN=['#c98350','#a9643a','#e0a672','#8a4d2b','#d39460'];
@@ -229,7 +254,7 @@ function face(id,mask){const h=HAT[id%6],s=SKIN[id%5],k='#3a0716',x=mask?5:0,
 const btn=(a,v,label,on)=>`<button type="button" data-a="${a}" data-v="${v}"${on===undefined?'':` aria-pressed="${on}"`}>${label}</button>`;
 const opt=(label,body,note='')=>`<div class="opt" role="group" aria-label="${label}"><strong>${label}</strong><div class="seg">${body}</div>${note?`<small>${note}</small>`:''}</div>`;
 const onoff=(k,label)=>opt(label,btn(k,1,t('on'),S[k])+btn(k,'',t('off'),!S[k]));
-const langs=()=>`<div class="seg" style="flex:none">${btn('lang','en','English',S.lang=='en')}${btn('lang','gu','ગુજરાતી',S.lang=='gu')}</div>`;
+const langs=()=>`<div class="seg langs">${LANGS.map(([k,n])=>btn('lang',k,n,S.lang==k)).join('')}</div>`;
 const bar=mid=>`<div class="top"><span>${mid||''}</span><button type="button" class="quiet" data-a="end">${t('end')}</button></div>`;
 const why=()=>S.players.length<3?t('need'):!S.cats.length?t('needCat'):'';
 const scores=()=>`<section class="panel"><h2>${t('scores')}</h2>${S.players.map((p,i)=>[p,i]).sort((a,b)=>b[0].score-a[0].score).map(([p,i])=>`<div class="score">${face(p.id)}<span>${esc(nm(i))}</span><strong>${p.score}</strong></div>`).join('')}</section>`;
@@ -275,7 +300,7 @@ ${r.open?`<div class="panel mid">${wordHTML(r.side)}</div><div class="duo">${btn
 
 result:()=>{const r=S.r,many=r.imps.length>1;return `<div class="top"><span></span>${langs()}</div><h1 tabindex="-1">${t(r.won=='group'?'group':many?'impN':'imp')}</h1>
 <p class="mid">${t(many?'were':'was')}</p>${whos()}
-<section class="panel mid"><p>${t('word')}</p>${wordHTML(r.side)}${r.mode=='decoy'?`<p style="margin-top:8px">${t('dec',{n:word(1-r.side).slice(0,S.both?2:1).join(' / ')})}</p>`:''}</section>
+<section class="panel mid"><p>${t('word')}</p>${wordHTML(r.side)}${r.mode=='decoy'?`<p style="margin-top:8px">${t('dec',{n:word(1-r.side).slice(0,S.both?3:1).join(' / ')})}</p>`:''}</section>
 <button type="button" class="go" data-a="start">${t('again2')}</button>${scores()}
 <button type="button" class="quiet" data-a="setup">${t('edit')}</button>`}
 };
@@ -370,12 +395,12 @@ function paint(){const box=document.getElementById('on');if(!box)return;const g=
    if(dealer&&(done||!play))fill('vc',btn('skip','',t('countV')))}
   if(g.ph=='guess'){const imp=g.imps.includes(me);
    fill('gh',`<h1 tabindex="-1">${t(g.imps.length>1?'caughtN':'caught')}</h1><br>${whos()}<p class="mid" style="margin-top:14px">${imp?t('choose'):esc(t('guessing',{n:g.imps.map(nm).join(', ')}))}</p>`);
-   if(imp&&O.mine.x<0)fill('gg',`<div class="duo">${W[g.c].w.flatMap((_,w)=>[0,1].map(d=>{const [a,b]=word(d,{c:g.c,w});return btn('ox',w*2+d,a+(S.both?`<br><small>${b}</small>`:''))})).join('')}</div>`);
+   if(imp&&O.mine.x<0)fill('gg',`<div class="duo">${W[g.c].w.flatMap((_,w)=>[0,1].map(d=>{const [a,...b]=word(d,{c:g.c,w});return btn('ox',w*2+d,a+(S.both?`<br><small>${b.join(' · ')}</small>`:''))})).join('')}</div>`);
    if(dealer&&!imp)fill('gx',btn('skip','',t('giveUp')))}
   if(g.cl.length)fill('cl',clues(g))}
  else{
   if(g?.ph=='result'){const many=g.imps.length>1;fill('res',`<h1 tabindex="-1">${t(g.won=='group'?'group':many?'impN':'imp')}</h1><p class="mid" style="margin:10px 0">${t(many?'were':'was')}</p>${whos()}`);
-   fill('word',`<section class="panel mid"><p>${t('word')}</p>${wordHTML(g.side)}${g.mode=='decoy'?`<p>${t('dec',{n:word(1-g.side).slice(0,S.both?2:1).join(' / ')})}</p>`:''}${g.x>=0?`<p>${t('guessed',{n:word(g.x%2,{c:g.c,w:g.x>>1})[0]})}</p>`:''}
+   fill('word',`<section class="panel mid"><p>${t('word')}</p>${wordHTML(g.side)}${g.mode=='decoy'?`<p>${t('dec',{n:word(1-g.side).slice(0,S.both?3:1).join(' / ')})}</p>`:''}${g.x>=0?`<p>${t('guessed',{n:word(g.x%2,{c:g.c,w:g.x>>1})[0]})}</p>`:''}
    <p style="margin-top:8px"><strong>${t('votes')}:</strong> ${g.p.map((p,i)=>[p.n,g.v.filter(v=>v.includes(i)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>`${esc(x[0])} ${x[1]}`).join(', ')||'0'}</p></section>`)}
   else fill('lh',`<h1 tabindex="-1">${t('onTitle')}</h1>`);
   fill('code',`<div class="mid"><p>${t('code')}</p><div class="big" style="letter-spacing:.12em">${O.r}</div><button type="button" class="go" data-a="share" style="margin-top:10px">${t('share')}</button></div>`);
@@ -397,7 +422,7 @@ addEventListener('hashchange',()=>{const h=linkCode();if(h&&h!=O.r||h&&!O.t){if(
 const clues=g=>`<section class="panel"><h2>${t('clues')}</h2>${g.order.map((i,j)=>`<div class="score">${face(hue(g.p[i].id))}<span>${esc(g.p[i].n)}${here(i)?'':` (${t('away')})`}</span><strong>${[0,1].map(q=>g.cl[q*g.p.length+j]).filter(c=>c!==undefined).map(c=>c?esc(c):`(${t('none')})`).join(', ')}</strong></div>`).join('')}</section>`;
 app.addEventListener('submit',e=>{e.preventDefault();const v=e.target.querySelector('input').value.trim();
  if(e.target.id=='jf'){const box=document.getElementById('jr'),bad=(k,el)=>{document.getElementById('je').textContent=t(k);el.focus()};
-  const c=box&&box.value.replace(/[૦-૯]/g,d=>d.charCodeAt(0)-0xAE6).toUpperCase().replace(/[\s-]/g,'');
+  const c=box&&box.value.replace(/[૦-૯]/g,d=>d.charCodeAt(0)-0xAE6).replace(/[०-९]/g,d=>d.charCodeAt(0)-0x966).toUpperCase().replace(/[\s-]/g,'');
   if(!v)return bad('nameT',document.getElementById('jn'));
   if(box&&!/^[A-Z0-9]{6}$/.test(c))return bad('codeT',box);
   O.guest=!!box;O.r=box?c:Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join('');O.n=v.slice(0,14);O.t=Date.now();S.myName=O.n;save();return connect()}

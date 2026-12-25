@@ -2,7 +2,7 @@
 
 The game was first called Imposter, and the secret player is the chor. The old `imposter/` folder only forwards old links here.
 
-English and Gujarati word game: https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
+English, Gujarati and Hindi word game: https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 
 - `index.html`: the game. Words are in the `W` list, all other text is in `T`.
 - `room.js`: joins phones to a room through free public MQTT relays. Messages are encrypted with a key made from the room code. The relays are meant for light use and have no uptime promise, so three are used at once. To change them, edit `RELAYS` here and the `connect-src` list at the top of `index.html`.
