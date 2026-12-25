@@ -1,6 +1,6 @@
 # Chhupo Rustam (છૂપો રુસ્તમ)
 
-The game was first called Imposter, and the secret player is the chor. The old `imposter/` folder only forwards old links here.
+The game was first called Imposter, and the secret player is the chor.
 
 English, Gujarati and Hindi word game: https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 
