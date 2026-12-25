@@ -1,4 +1,6 @@
-# Imposter party game
+# Chor party game
+
+The game was first called Imposter. The folder keeps that name so that old links work.
 
 English and Gujarati word game: https://jaypatel-ctrl.github.io/Jay_Game/imposter/
 
