@@ -95,7 +95,7 @@ const axle = new THREE.Group(); axle.position.set(.03, 0, -.036); axle.add(reel)
 const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, p: V(r.x, r.h - 17.3, -r.y) }; });
 let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
-let yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = false;
+let yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
 function kiteSize(L) { return L * Math.tan(4 * DEG / Math.pow(Math.max(.6, L / 80), .36)); }
 function setKite(m, k, t) {
   m.position.copy(dirOf(k.az, k.el)).multiplyScalar(k.L); M4.lookAt(EYE, m.position, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromEuler(new THREE.Euler(-.3 - k.ten * .15 + (1 - k.ten) * .35, Math.sin(t * 2.3 + k.L) * .16 + k.va * .006, -k.nose + Math.sin(t * 3.1) * .05 * (1.3 - k.ten), 'ZXY')); m.quaternion.copy(Q).multiply(Q2); m.scale.setScalar(kiteSize(k.L)); m.updateMatrixWorld();
@@ -166,7 +166,7 @@ async function setNight(on) { night = on; picture.t.value = await sky(on); crowd
 
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
-const at = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+const at = e => turned === 90 ? [e.clientY, innerWidth - e.clientX] : turned === -90 ? [innerHeight - e.clientY, e.clientX] : turned ? [innerWidth - e.clientX, innerHeight - e.clientY] : [e.clientX, e.clientY];
 root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0 }; });
 root.addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return; const [x, y] = at(e), dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0));
@@ -217,10 +217,20 @@ function finish(rank) {
 // ---- screen ----
 const sound = new Sound(); let scale = Math.min(devicePixelRatio || 1, 2);
 function size() {
-  turned = innerHeight > innerWidth; W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight; root.style.width = W + 'px'; root.style.height = H + 'px'; root.style.transform = turned ? `translateX(${H}px) rotate(90deg)` : ''; // a phone with rotation locked still gets the wide view
-  renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = W / H > 1.5 ? 61 : 68; c.updateProjectionMatrix(); }
+  const side = Math.abs(turned) === 90, w = innerWidth, h = innerHeight; W = side ? h : w; H = side ? w : h; root.style.width = W + 'px'; root.style.height = H + 'px'; root.classList.toggle('tall', H > W);
+  root.style.transform = turned === 90 ? `translateX(${w}px) rotate(90deg)` : turned === -90 ? `translateY(${h}px) rotate(-90deg)` : turned ? `translate(${w}px,${h}px) rotate(180deg)` : '';
+  renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = W / H > 1.5 ? 61 : W > H ? 68 : 80; c.updateProjectionMatrix(); }
 }
 addEventListener('resize', size); size();
+// The picture always stands upright, whichever way the phone is held, also when the phone's own rotation is locked: gravity tells which side of the page is up.
+const FLIP = /iP(hone|ad|od)/.test(navigator.userAgent) ? -1 : 1; let held = 0, newSide = 0;
+function gravity(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x === null) return; const a = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180, x = (g.x * Math.cos(a) - g.y * Math.sin(a)) * FLIP, y = (g.x * Math.sin(a) + g.y * Math.cos(a)) * FLIP;
+  if (Math.max(Math.abs(x), Math.abs(y)) < 4.5 || Math.abs(Math.abs(x) - Math.abs(y)) < 2) { held = 0; return; } // lying flat or half way: keep it as it is
+  const now = Math.abs(x) > Math.abs(y) ? (x > 0 ? 90 : -90) : y > 0 ? 0 : 180; if (now === turned || now !== newSide) { newSide = now; held = e.timeStamp; return; }
+  if (held && e.timeStamp - held > 350) { held = 0; turned = now; touch = null; state.input.slack = 0; size(); }
+}
+addEventListener('devicemotion', gravity);
 const pickRow = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); fn(Number(b.dataset.v)); });
 let mins = 3, count = 3, level = 1, myKite = 0, wantNight = 0;
 pickRow('mins', v => mins = v); pickRow('level', v => level = v); pickRow('light', v => { wantNight = v; setNight(!!v); }); pickRow('count', v => { count = v; [...document.querySelectorAll('.friend')].forEach((q, i) => q.hidden = i >= v); });
@@ -230,7 +240,7 @@ $('home').onclick = () => { $('end').hidden = true; $('menu').hidden = false; ma
 const clean = s => s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14);
 async function begin() {
   const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return; } $('err').textContent = ''; document.activeElement?.blur(); sound.start();
-  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {} navigator.wakeLock?.request('screen').catch(() => {});
+  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {});
   const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite), order = [2, 0, 1, 3, 4]; // friends fill the roofs from the middle
   await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES] }); state = match.me; state.on = true; mine.material = papers[myKite];
   rivals.forEach((r, i) => { if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } const p = match.players[i + 1]; if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); } });
