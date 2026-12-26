@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import cityBytes from '../day.webp'; import nearPos from '../near_pos.bin'; import nearIdx from '../near_idx.bin'; import ROOFS from '../roofs.json';
+import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; import nearPos from '../near_pos.bin'; import nearIdx from '../near_idx.bin'; import ROOFS from '../roofs.json';
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import lp from '../left_pos.bin'; import ln from '../left_nor.bin'; import lc from '../left_col.bin'; import li from '../left_idx.bin';
-import { Sound } from './sound.js'; import { PATTERNS, drawPattern } from './patang.js';
+import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -16,16 +16,20 @@ const picture = { t: { value: null } };
 const pictureMat = o => new THREE.ShaderMaterial({ uniforms: picture, side: THREE.DoubleSide, ...o,
   vertexShader: 'varying vec3 d;void main(){vec4 w=modelMatrix*vec4(position,1.);d=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader: 'uniform sampler2D t;varying vec3 d;void main(){vec3 n=normalize(d);gl_FragColor=vec4(texture2D(t,vec2(atan(n.x,-n.z)/3.4906585+.5,(1.2217305-asin(clamp(n.y,-1.,1.)))/2.0071286)).rgb,1.);}' });
+const skies = {};
+async function sky(night) {
+  if (skies[night]) return skies[night]; let m = await createImageBitmap(new Blob([night ? nightBytes : dayBytes], { type: 'image/webp' })); const max = renderer.capabilities.maxTextureSize; if (m.width > max) m = await createImageBitmap(m, { resizeWidth: max, resizeHeight: Math.round(m.height * max / m.width) });
+  const t = new THREE.Texture(m); t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return skies[night] = t;
+}
 async function loadCity() {
-  let m = await createImageBitmap(new Blob([cityBytes], { type: 'image/webp' })); const max = renderer.capabilities.maxTextureSize; if (m.width > max) m = await createImageBitmap(m, { resizeWidth: max, resizeHeight: Math.round(m.height * max / m.width) });
-  const t = new THREE.Texture(m); t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; picture.t.value = t;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), pictureMat({ depthWrite: false, depthTest: false })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  picture.t.value = await sky(false);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), pictureMat({ depthWrite: false, depthTest: false })); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(as(Int16Array, nearPos), 3)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, nearIdx), 1));
   const near = new THREE.Mesh(g, pictureMat({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })); near.scale.setScalar(1 / 200); near.frustumCulled = false; near.renderOrder = -5; scene.add(near);
 }
 
 // ---- people on the open terraces ----
-const PEOPLE = 30, crowdU = { t: { value: 0 }, joy: { value: 0 } };
+const PEOPLE = 30, crowdU = { t: { value: 0 }, joy: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) } }; // dim: the colour of the light, dark blue at night
 function people() {
   const pos = [], nor = [], part = [], arm = [], idx = []; let o = 0;
   const add = (g, m, p, a) => { g.applyMatrix4(m); const q = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < q.count; i++) { pos.push(q.getX(i), q.getY(i), q.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); part.push(p); arm.push(a); } for (const i of g.index.array) idx.push(i + o); o += q.count; };
@@ -34,10 +38,10 @@ function people() {
   add(new THREE.CylinderGeometry(.19, .23, .55, 10), T(0, 1.02, 0), 1, 0); add(C(.15, .22, 9), T(0, 1.27, 0), 1, 0); add(new THREE.SphereGeometry(.118, 10, 8), T(0, 1.63, .01), 0, 0); add(new THREE.SphereGeometry(.126, 10, 7, 0, 7, 0, 1.75), T(0, 1.655, -.018), 3, 0);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('arm', new THREE.Float32BufferAttribute(arm, 1)); g.setIndex(idx);
   const shirts = ['#d3222f', '#f2a81d', '#1c63c4', '#eee9df', '#2c8a43', '#b3206b', '#e56a1c', '#127f88', '#6f3aa6'].map(c => new THREE.Color(c)), a = new Float32Array(PEOPLE * 4), m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...crowdU, sun: { value: SUN } },
-    vertexShader: `attribute float part,arm;attribute vec4 who;uniform float t,joy;varying vec3 c;uniform vec3 sun;void main(){vec3 p=position,n=normal;float busy=max(step(.45,fract(who.w*7.3)),joy);
+    vertexShader: `attribute float part,arm;attribute vec4 who;uniform float t,joy;varying vec3 c;uniform vec3 sun,dim;void main(){vec3 p=position,n=normal;float busy=max(step(.45,fract(who.w*7.3)),joy);
 if(arm!=0.){float r=busy*(2.45+.35*sin(t*(2.+who.w*2.)+who.w*20.+arm));vec3 s=vec3(arm*.2,1.4,0.);p-=s;float k=cos(r),q=sin(r);p=vec3(p.x,p.y*k-p.z*q*-1.,-p.y*q*-1.+p.z*k);p=vec3(p.x,p.y,-p.z);p+=s;n=vec3(n.x,n.y*k,n.z);}
 p.y+=joy*abs(sin(t*7.+who.w*9.))*.22;p.x+=sin(t*.8+who.w*30.)*.03*p.y;vec3 w=normalize(mat3(modelMatrix*instanceMatrix)*n);float l=.52+.62*max(0.,dot(w,sun))+.12*w.y;
-vec3 b=part<.5?vec3(.66,.44,.31):part<1.5?who.rgb:part<2.5?vec3(.2,.21,.27):vec3(.09,.06,.05);c=b*l*vec3(1.05,1.,.92);gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);}`,
+vec3 b=part<.5?vec3(.66,.44,.31):part<1.5?who.rgb:part<2.5?vec3(.2,.21,.27):vec3(.09,.06,.05);c=b*l*vec3(1.05,1.,.92)*dim;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);}`,
     fragmentShader: 'varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}' }), PEOPLE);
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(); for (let i = 0; i < PEOPLE; i++) { const r = ROOFS.roofs[i % 5], n = Math.floor(i / 5), u = ((n + .5) / 6 - .5) * (r.w - 1.4) + (Math.random() - .5) * .5, v = (Math.random() - .5) * (r.d - 2.4), ca = Math.cos(r.a), sa = Math.sin(r.a), s = .92 + Math.random() * .14; q.setFromEuler(new THREE.Euler(0, Math.random() * 6.3, 0)); M.compose(V(r.x + u * ca - v * sa, r.h - 18.7, -(r.y + u * sa + v * ca)), q, V(s, s, s)); m.setMatrixAt(i, M); a.set([...shirts[(i * 5 + n) % 9], Math.random()], i * 4); }
   g.setAttribute('who', new THREE.InstancedBufferAttribute(a, 4)); m.frustumCulled = false; scene.add(m);
@@ -45,13 +49,13 @@ vec3 b=part<.5?vec3(.66,.44,.31):part<1.5?who.rgb:part<2.5?vec3(.2,.21,.27):vec3
 
 // ---- kites: painted paper on a bent sheet ----
 const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; { const g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.save(); g.translate((i % 4) * 256, (i >> 2) * 256); drawPattern(g, 256, PATTERNS[i]); g.restore(); } }
-const big = document.createElement('canvas'); big.width = big.height = 512; drawPattern(big.getContext('2d'), 512, PATTERNS[0]);
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.premultiplyAlpha = true; return t; };
-const paper = (map, tiles) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, sun: { value: SUN }, t: crowdU.t }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
+const paper = (map, tiles) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, sun: { value: SUN }, t: crowdU.t, dim: crowdU.dim }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
   vertexShader: `${tiles ? 'attribute float kind;' : ''}uniform float t;uniform vec3 sun;varying vec2 v;varying float l;void main(){vec3 p=position;mat4 m=modelMatrix${tiles ? '*instanceMatrix' : ''};float f=t*9.+m[3][0];p.z-=.24*p.x*p.x+.05*p.y*p.y;p.z+=.035*sin(f+p.x*5.)*abs(p.x)+.03*sin(f*1.3+p.y*4.);
 v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3 n=normalize(mat3(m)*normalize(vec3(.48*p.x,.1*p.y,1.)));l=.80+.34*abs(dot(n,sun));gl_Position=projectionMatrix*viewMatrix*m*vec4(p,1.);}`,
-  fragmentShader: 'uniform sampler2D map;varying vec2 v;varying float l;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;gl_FragColor=vec4(min(c.rgb*l,vec3(c.a)),c.a);}' });
-const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), mine = new THREE.Mesh(sheet, paper(tex(big), false)); mine.frustumCulled = false; mine.renderOrder = 5; scene.add(mine);
+  fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;gl_FragColor=vec4(min(c.rgb*l*mix(dim,vec3(1.),.35),vec3(c.a)),c.a);}' });
+const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
+const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
 const OTHERS = 46, SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
 { const kind = new Float32Array(OTHERS); for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 45 + far * 420, az = (Math.random() * 170 - 85) * DEG; others.push({ a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
   flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = dors.frustumCulled = false; flock.renderOrder = 2; dors.renderOrder = 1; dors.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(OTHERS * SEG * 6), 3)); scene.add(flock, dors); }
@@ -59,7 +63,7 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quate
 function moveOthers(t) {
   const L = dors.geometry.attributes.position.array; let n = 0;
   others.forEach((k, i) => {
-    const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3);
+    const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.k.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3);
     M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); S.setScalar(k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
     for (let j = 0; j < SEG; j++) for (const u of [j / SEG, (j + 1) / SEG]) { L[n++] = mix(k.a.x, k.p.x, u); L[n++] = mix(k.a.y, k.p.y, u) - k.h * .5 * u * (1 - u); L[n++] = mix(k.a.z, k.p.z, u); }
   }); flock.instanceMatrix.needsUpdate = true; dors.geometry.attributes.position.needsUpdate = true;
@@ -70,10 +74,10 @@ class Ribbon {
   constructor(n, color, where, order) { this.n = n; this.pts = Array.from({ length: n + 1 }, () => V(0, 0, 0)); this.g = new THREE.BufferGeometry(); this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3)); const ix = []; for (let i = 0; i < n; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); this.g.setIndex(ix); this.m = new THREE.Mesh(this.g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.renderOrder = order; where.add(this.m); }
   draw(eye, width) { const a = this.g.attributes.position.array, d = V(0, 0, 0), e = V(0, 0, 0); for (let i = 0; i <= this.n; i++) { const p = this.pts[i], q = this.pts[Math.min(this.n, i + 1)], o = this.pts[Math.max(0, i - 1)]; d.subVectors(q, o); e.subVectors(eye, p); const r = e.length() * width(i / this.n); d.cross(e).normalize().multiplyScalar(r); a.set([p.x + d.x, p.y + d.y, p.z + d.z, p.x - d.x, p.y - d.y, p.z - d.z], i * 6); } this.g.attributes.position.needsUpdate = true; }
 }
-const dor = new Ribbon(56, 0xfff4f8, scene, 4), loop = new Ribbon(18, 0xfff0f6, hands, 0);
+const dor = new Ribbon(56, 0xfff4f8, scene, 7), loop = new Ribbon(18, 0xfff0f6, hands, 0);
 
 // ---- your hands and the firki ----
-hands.add(new THREE.HemisphereLight(0xdfeaff, 0xb08a6a, 1.75)); { const s = new THREE.DirectionalLight(0xffe2b8, 2.1); s.position.copy(SUN); hands.add(s); }
+const soft = new THREE.HemisphereLight(0xdfeaff, 0xb08a6a, 1.75), strong = new THREE.DirectionalLight(0xffe2b8, 2.1); hands.add(soft); { const s = strong; s.position.copy(SUN); hands.add(s); }
 function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), v => v / 60000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
 const right = hand(rp, rn, rc, ri), left = hand(lp, ln, lc, li), PINCH = V(-.03, .056, -.052), FALL = V(-.03, -.045, -.036);
 const reel = new THREE.Group(); let thread; { // turned wood and coloured manja
@@ -86,63 +90,129 @@ const reel = new THREE.Group(); let thread; { // turned wood and coloured manja
 }
 const axle = new THREE.Group(); axle.position.set(.03, 0, -.036); axle.add(reel); left.add(axle);
 
-// ---- flying ----
-const MIN = 28, MAX = 2400;
-const state = { on: false, az: 0, el: 6, L: 14, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, spin: 0, lean: V(0, 0, 0) };
-const input = { pull: 0, slack: 0, tap: 0 };
-const gust = t => .62 + .2 * Math.sin(t * .31) + .12 * Math.sin(t * .83 + 1) + .06 * Math.sin(t * 2.1);
-function fly(dt, t) {
-  const k = state; k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; const before = k.L, heavy = Math.pow(Math.max(1, k.L / 45), .28);
-  if (k.up < 1) { // the kite climbs by itself, faster when you pull
-    k.up = Math.min(1, k.up + dt * (input.pull > 0 ? .5 : .13)); const u = k.up * k.up * (3 - 2 * k.up); k.el = mix(-4, 28, u); k.az = Math.sin(t * 2.2) * 5 * (1 - u) + k.windX * 6 * u; k.L = mix(12, 46, u); k.nose = Math.cos(t * 2.2) * .45 * (1 - u); k.ten = .8; if (input.pull > 0) k.tug = 1;
-  } else {
-    if (input.tap) { k.nose += input.tap * 1.15; k.ve -= 9 / heavy; k.va += input.tap * 6 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
-    if (input.pull > 0) { const p = Math.min(input.pull, .5); k.va += Math.sin(k.nose) * p * 78 / heavy; k.ve += Math.cos(k.nose) * p * 78 / heavy; k.L -= p * (7 + k.L * .06); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
-    if (input.slack > 0) k.L += input.slack * (12 + k.L * .055) * (.7 + k.wind * .5) * dt;
-    k.L = clamp(k.L, MIN, MAX); k.ten += ((input.slack > 0 ? .06 : .32 + k.wind * .35) - k.ten) * Math.min(1, dt * (input.slack > 0 ? 4 : 1.8));
-    const rest = 21 + k.wind * 12 - input.slack * 9 - Math.min(9, k.L / 260); k.ve += (rest - k.el) * .42 * dt; k.va += (k.windX * 20 - k.az) * .16 * dt; k.va += Math.sin(t * 1.3) * 2.2 * k.wind * dt;
-    const drag = Math.exp(-1.7 * dt); k.va *= drag; k.ve *= drag; k.az += k.va * dt; k.el += k.ve * dt;
-    if (k.az < -40 || k.az > 40) { k.az = clamp(k.az, -40, 40); k.va *= -.3; } if (k.el < 5 || k.el > 54) { k.el = clamp(k.el, 5, 54); k.ve *= -.2; }
-    k.nose = Math.atan2(Math.sin(k.nose), Math.cos(k.nose)); if (k.sinceTap > 1.1) k.nose -= k.nose * Math.min(1, dt * 1.1); // with a steady dor the nose comes back up
-  }
-  k.rate = (k.L - before) / Math.max(dt, .001); k.tug = Math.max(0, k.tug - dt * 3.2); input.pull = 0; input.tap = 0;
-}
+// ---- the round ----
+// Rivals stand on the five open roofs. Before a round, `state` is only a kite that is not drawn.
+const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, p: V(r.x, r.h - 17.3, -r.y) }; });
+let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
-let yaw = 0, pitch = .12; const kitePos = V(0, 10, -30), A3 = V(0, 0, 0);
+let yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = false;
+function kiteSize(L) { return L * Math.tan(4 * DEG / Math.pow(Math.max(.6, L / 80), .36)); }
+function setKite(m, k, t) {
+  m.position.copy(dirOf(k.az, k.el)).multiplyScalar(k.L); M4.lookAt(EYE, m.position, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromEuler(new THREE.Euler(-.3 - k.ten * .15 + (1 - k.ten) * .35, Math.sin(t * 2.3 + k.L) * .16 + k.va * .006, -k.nose + Math.sin(t * 3.1) * .05 * (1.3 - k.ten), 'ZXY')); m.quaternion.copy(Q).multiply(Q2); m.scale.setScalar(kiteSize(k.L)); m.updateMatrixWorld();
+}
 function place(dt, t) {
-  const k = state, e = 1 - Math.exp(-2.6 * dt), idle = !k.on, ty = idle ? Math.sin(t * .09) * 26 : k.az * .86, tp = idle ? 3 + Math.sin(t * .13) * 3 : 3 + (k.el - 8) * .62; yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
-  k.lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(k.lean); cam.rotation.set(pitch, -yaw, Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
+  const k = state.k, input = state.input, e = 1 - Math.exp(-2.6 * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : k.az * .86, tp = idle ? 3 + Math.sin(t * .13) * 3 : 3 + (k.el - 8) * .62; yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
+  lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch, -yaw, Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
   // hands sway, pull down with a kheench, and rise when the dor runs out
   const run = clamp(k.rate / 60, 0, 1) * .5 + input.slack * .5, sx = (k.az * DEG - yaw) * .16; right.position.set(.105 + sx + Math.sin(t * 1.1) * .003, -.125 - k.tug * .085 + run * .035 + Math.sin(t * 1.9) * .003, -.46 + k.tug * .05); right.rotation.set(.18 + k.tug * .45 - run * .15, .22 - sx, -.1 - sx * 2);
-  left.position.set(-.235 + Math.sin(t * .9) * .003, -.205 + k.tug * .02 + Math.sin(t * 1.6 + 1) * .003, -.47); left.rotation.set(.35, -.12, -1.0 - k.tug * .06); k.spin += clamp(k.rate * .5, -22, 30) * dt; reel.rotation.y = k.spin; const r = .046 - .024 * Math.sqrt(k.L / MAX); thread.scale.set(r, 1, r);
-  right.visible = left.visible = loop.m.visible = dor.m.visible = mine.visible = !idle; hands.updateMatrixWorld();
-  if (idle) return;
+  left.position.set(-.235 + Math.sin(t * .9) * .003, -.205 + k.tug * .02 + Math.sin(t * 1.6 + 1) * .003, -.47); left.rotation.set(.35, -.12, -1.0 - k.tug * .06); spin += clamp(gone ? 0 : k.rate * .5, -22, 30) * dt; reel.rotation.y = spin; const r = .046 - .024 * Math.sqrt(k.L / MAX); thread.scale.set(r, 1, r);
+  right.visible = left.visible = !idle; loop.m.visible = dor.m.visible = mine.visible = !idle && !gone; hands.updateMatrixWorld();
+  if (idle || gone) return;
   // the kite, a little larger than life so it stays visible far away
-  const d = dirOf(k.az, k.el); kitePos.copy(d).multiplyScalar(k.L); const size = k.L * Math.tan(4 * DEG / Math.pow(Math.max(.6, k.L / 80), .36)); M4.lookAt(EYE, kitePos, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromEuler(new THREE.Euler(-.3 - k.ten * .15 + (1 - k.ten) * .35, Math.sin(t * 2.3) * .16 + k.va * .006, -k.nose + Math.sin(t * 3.1) * .05 * (1.3 - k.ten), 'ZXY')); mine.position.copy(kitePos); mine.quaternion.copy(Q).multiply(Q2); mine.scale.setScalar(size); mine.updateMatrixWorld();
+  setKite(mine, k, t);
   // the dor hangs lower when it is loose, and the wind bends it sideways
   A3.copy(PINCH); right.localToWorld(A3); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), sag = Math.min(span * (.008 + .085 * Math.pow(1 - k.ten, 1.6)), 190), bow = span * .05 * (1 - k.ten) * k.windX;
   for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, 1.8), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + Math.sin(t * 13 + u * 9) * span * .0009 * k.ten * h; } dor.draw(cam.position, u => mix(.00125, .00075, Math.min(1, u * 3)));
   const a = right.localToWorld(FALL.clone()), b = axle.localToWorld(V(.0, .133, thread.scale.x)), hang = .055 + .03 * run - .03 * k.tug; for (let i = 0; i <= loop.n; i++) { const u = i / loop.n, p = loop.pts[i].lerpVectors(a, b, u); p.y -= hang * 4 * u * (1 - u); } loop.draw(EYE, () => .0013);
 }
 
+// ---- the rivals: kite, dor and name ----
+const NAME_COL = ['#ffe08a', '#9fd4ff', '#a8eab0', '#ffb3d1', '#ffc48a', '#d3bcff'], DOR_COL = [0xfff4f8, 0x2f86ff, 0x17a34a, 0xe0317c, 0xf07a13, 0x8a4be0];
+function nameTag(text, col) {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 72; const g = c.getContext('2d'); let f = 40; g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; f = Math.min(f, f * 350 / g.measureText(text).width); g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#0b1622'; g.strokeText(text, 192, 38); g.fillStyle = col; g.fillText(text, 192, 38);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true })); s.scale.set(.36, .0675, 1); s.renderOrder = 9; scene.add(s); return s;
+}
+const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null })), W0 = V(0, 0, 0), touchPoint = V(0, 0, 0);
+function placeRivals(t) {
+  rivals.forEach((r, i) => {
+    const p = match?.players[i + 1], on = !!p && state.on && !p.wait; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on; if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
+    for (let j = 0; j <= r.dor.n; j++) { const u = j / r.dor.n, q = r.dor.pts[j].lerpVectors(a, W0, u); q.y -= sag * 4 * u * (1 - u) * (f ? .3 : 1); }
+    if (f && f.a === match.me) { // in a pech with you the two dor really touch: both are drawn through one point
+      const n = dirOf(f.at.az, f.at.el); let best = 1e9, bi = 1; r.dor.pts.forEach((q, j) => { const g = q.angleTo(n); if (g < best) { best = g; bi = j; } }); touchPoint.copy(n).multiplyScalar(r.dor.pts[bi].length()); const push = touchPoint.clone().sub(r.dor.pts[bi]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(touchPoint.length() * .0016));
+      r.dor.pts.forEach((q, j) => { const w = j < bi ? j / bi : j > bi ? (r.dor.n - j) / (r.dor.n - bi) : 1; q.addScaledVector(push, w); });
+    }
+    r.dor.draw(cam.position, () => .00085); r.tag.position.copy(r.kite.position).addScaledVector(cam.getWorldDirection(W0).set(0, -1, 0), kiteSize(k.L) * 1.5 + k.L * .03);
+  });
+}
+// cut kites, floating down
+const drops = Array.from({ length: 5 }, () => ({ kite: bigKite(6), dor: new Ribbon(10, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
+drops.forEach(d => { d.ring = document.createElement('div'); d.ring.className = 'catch'; d.ring.hidden = true; $('hud').prepend(d.ring); });
+const onScreen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, ok: q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 }; };
+function placeDrops(dt, t) {
+  drops.forEach((d, i) => {
+    const f = match?.falling[i]; d.kite.visible = d.dor.m.visible = !!f; if (!f) { d.ring.hidden = true; return; } d.kite.material = papers[f.kite];
+    setKite(d.kite, { az: f.az, el: f.el, L: f.L, ten: .1, va: 0, nose: f.nose + Math.sin(f.age * 1.9) * 1.1 }, t); const s = kiteSize(f.L), o = d.kite.position; for (let j = 0; j <= 10; j++) d.dor.pts[j].set(o.x - f.va * j * s * .03 + Math.sin(j * .8 - t * 3) * j * s * .05, o.y - j * s * .42, o.z); d.dor.draw(cam.position, () => .0008);
+    const q = onScreen(o); d.ring.hidden = !q.ok || f.owner === match.me; d.ring.style.transform = `translate(${q.x}px,${q.y}px)`;
+  });
+}
+function tryCatch(x, y) { // a tap on a falling kite
+  let best = null, gap = Math.max(52, H * .15); match.falling.forEach(f => { if (f.owner === match.me) return; const q = onScreen(dirOf(f.az, f.el).multiplyScalar(f.L)), d = Math.hypot(q.x - x, q.y - y); if (q.ok && d < gap) { gap = d; best = f; } }); return !!best && match.grab(match.me, best);
+}
+
+// ---- night: tukkal on the dor, lamps and fireworks in the sky ----
+const GLOW = 130; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,190,90,.75)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#ff9a3c'); b.addColorStop(1, '#fff2b8'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
+const pointMat = (map, more) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size;attribute vec3 tint;varying vec3 c;void main(){c=tint;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_PointSize=size;}', fragmentShader: map ? 'uniform sampler2D map;varying vec3 c;void main(){vec4 q=texture2D(map,gl_PointCoord);gl_FragColor=vec4(q.rgb*c*q.a,q.a);}' : 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c*smoothstep(.5,.0,d),1.);}' });
+function cloud(n, map) { const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['tint', 3], ['size', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s)); const m = new THREE.Points(g, pointMat(map)); m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, n, i: 0, put(p, r, gr, b, s) { if (this.i >= n) return; g.attributes.position.setXYZ(this.i, p.x, p.y, p.z); g.attributes.tint.setXYZ(this.i, r, gr, b); g.attributes.size.setX(this.i++, s); }, done() { g.setDrawRange(0, this.i); this.i = 0; for (const k in g.attributes) g.attributes[k].needsUpdate = true; } }; }
+const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 26 }, () => ({ az: Math.random() * 130 - 65, el: Math.random() * 50, d: 90 + Math.random() * 400, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
+function nightLife(dt, t) {
+  lamps.m.visible = stars.m.visible = night; if (!night) return; const px = H * scale / 390;
+  for (const w of wish) { w.el += w.v * dt; if (w.el > 52) w.el = -4; lamps.put(dirOf(w.az + Math.sin(t * .2 + w.ph) * 2, w.el).multiplyScalar(w.d), 1, .9, .8, px * (9 + 1500 / w.d)); }
+  const string = (r, n) => { for (let i = 0; i < 6; i++) lamps.put(r.pts[Math.round(n * (.93 - i * .055))], ...TINT[i % 4], px * (21 - i)); }; if (state.on && !state.wait && state.k.up > .6) string(dor, dor.n); rivals.forEach((r, i) => { if (r.kite.visible) string(r.dor, r.dor.n); }); others.forEach((k, i) => { if (i % 6 === 0) for (let j = 1; j < 4; j++) lamps.put(W0.lerpVectors(k.a, k.p, 1 - j * .09), 1, .9, .8, px * 9); }); lamps.done();
+  if ((shellT -= dt) < 0) { shellT = 1.6 + Math.random() * 2.6; burst(Math.random() * 120 - 60, 14 + Math.random() * 26); }
+  for (const s of shells) { s.age += dt; for (const v of s.v) { v[3] += v[0] * dt; v[4] += v[1] * dt; v[1] -= 3.2 * dt; stars.put(dirOf(s.az + v[3], s.el + v[4]).multiplyScalar(900), ...s.c.map(q => q * Math.max(0, 1 - s.age / 1.7)), px * 5); } } shells = shells.filter(s => s.age < 1.7); stars.done();
+}
+function burst(az, el) { const c = [[1, .3, .25], [1, .8, .25], [.35, 1, .5], [.4, .7, 1], [1, .45, .8]][Math.random() * 5 | 0], v = []; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.3, s = 2 + Math.random() * 6; v.push([Math.cos(a) * s, Math.sin(a) * s + 1.5, 0, 0, 0]); } shells.push({ az, el, c, v, age: 0 }); sound.boom(); }
+async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); soft.intensity = on ? .8 : 1.75; soft.color.set(on ? 0x9fb0ff : 0xdfeaff); strong.intensity = on ? .55 : 2.1; strong.color.set(on ? 0xffc78a : 0xffe2b8); dors.material.opacity = on ? .16 : .3; }
+
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
-const root = $('root'); let W = 1, H = 1, turned = false, touch = null;
+const root = $('root'); let touch = null;
 const at = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
-root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0 }; });
+root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0 }; });
 root.addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return; const [x, y] = at(e), dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0));
-  if (dy > 0) { input.pull += dy / H; touch.y0 = Math.max(touch.y0, y - H * .05); if (touch.far > 14) done('pull', dy / H); } // moving down pulls straight away, and the finger's new place is the new start
-  touch.y = y; input.slack = clamp((touch.y0 - y - H * .035) / (H * .3), 0, 1);
+  if (dy > 0) { state.input.pull += dy / H; touch.y0 = Math.max(touch.y0, y - H * .05); if (touch.far > 14) done('pull', dy / H); } // moving down pulls straight away, and the finger's new place is the new start
+  touch.y = y; state.input.slack = clamp((touch.y0 - y - H * .035) / (H * .3), 0, 1);
 });
-const end = e => { if (!touch || e.pointerId !== touch.id) return; const [x] = at(e); if (e.type === 'pointerup' && touch.far < 14 && performance.now() - touch.t < 350) { input.tap = x < W / 2 ? -1 : 1; sound.flap(); done('tap', 1); } touch = null; input.slack = 0; };
+const end = e => { if (!touch || e.pointerId !== touch.id) return; const [x] = at(e); if (e.type === 'pointerup' && touch.far < 14 && performance.now() - touch.t < 350) { if (!tryCatch(x, touch.y)) { state.input.tap = x < W / 2 ? -1 : 1; sound.flap(); done('tap', 1); } } touch = null; state.input.slack = 0; };
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(n, end); addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('keydown', e => { if (!state.on) return; if (e.key === 'ArrowDown') { input.pull += .09; done('pull', .1); } else if (e.key === 'ArrowUp') { input.slack = 1; } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.repeat) { input.tap = e.key === 'ArrowLeft' ? -1 : 1; done('tap', 1); } }); addEventListener('keyup', e => { if (e.key === 'ArrowUp') input.slack = 0; });
-addEventListener('blur', () => { touch = null; input.slack = 0; });
+addEventListener('keydown', e => { if (!state.on) return; if (e.key === 'ArrowDown') { state.input.pull += .09; done('pull', .1); } else if (e.key === 'ArrowUp') { state.input.slack = 1; } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.repeat) { state.input.tap = e.key === 'ArrowLeft' ? -1 : 1; done('tap', 1); } }); addEventListener('keyup', e => { if (e.key === 'ArrowUp') state.input.slack = 0; });
+addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 
-// ---- three short lessons ----
-const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['tap', '👈 ડાબે કે જમણે 👉 ટેપ કરો = <b>પતંગ વળે</b>', 2]]; let lesson = 0, got = 0;
-function teach() { const l = LESSONS[lesson]; $('tip').innerHTML = l ? l[1] : 'વાહ! હવે ઢીલ આપીને પતંગ દૂર લઈ જાઓ'; $('tip').hidden = false; got = 0; if (!l) setTimeout(() => $('tip').hidden = true, 5000); }
-function done(what, much) { if (state.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
+// ---- three short lessons, only until you have done them once ----
+const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['tap', '👈 ડાબે કે જમણે 👉 ટેપ કરો = <b>પતંગ વળે</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0;
+function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
+function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('તમારી દોરી બીજાની દોરી પર લઈ જાઓ = <b>પેચ</b>', 7); } }
+function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
+
+// ---- what happened in the round ----
+function pop(big, small = '', kind = '') { const p = $('pop'); p.hidden = true; void p.offsetWidth; p.className = kind; $('big').textContent = big; $('small').textContent = small; p.hidden = false; clearTimeout(pop.t); pop.t = setTimeout(() => p.hidden = true, 2600); }
+function note(s) { const d = document.createElement('div'); d.textContent = s; $('notes').prepend(d); while ($('notes').children.length > 2) $('notes').lastChild.remove(); setTimeout(() => d.remove(), 4000); }
+function happen(e) {
+  const me = match.me;
+  if (e.type === 'cut') {
+    crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.l.k.az, e.l.k.el);
+    if (e.w === me) pop('કાયપો છે!', `${e.l.name} નો પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${e.l.name} નો પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
+    if (e.l !== me) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
+  } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } else note(`${e.p.name} એ કપાયેલો પતંગ પકડ્યો`); }
+  else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'free' && e.a === me) note('પેચ છૂટ્યો'); else if (e.type === 'end') finish(e.rank);
+}
+const ACT = { pull: ['ઝડપી ખેંચ! ચાલુ રાખો', 1], long: ['લાંબી ઢીલ! ચાલુ રાખો', 1], weak: ['ખેંચ ધીમી છે. ઝડપથી ખેંચો', 0], slack: ['ઢીલ અટક્યા વગર આપો', 0], still: ['દોરી ઘસાય છે! ખેંચો કે ઢીલ આપો', -1], empty: ['દોરી ટૂંકી થઈ ગઈ! ઢીલ આપો', -1] };
+function board() {
+  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = gu(p.score).replace('-', '−'); }); while (box.children.length > match.players.length) box.lastChild.remove();
+}
+function showHud() {
+  const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = k.windX > 0 ? '→' : '←'; $('clock').textContent = '⏱ ' + gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
+  const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; $('ten').style.transform = `scaleX(${wait ? 0 : clamp(k.ten, .02, 1)})`; board();
+  $('again').hidden = !wait; if (wait) $('again').textContent = 'નવો પતંગ ' + gu(Math.ceil(state.wait)) + ' સેકન્ડમાં';
+  $('pech').hidden = !f; if (f) { const o = f.b, a = ACT[k.act]; $('foe').textContent = o.name; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, o.k.str)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
+  else if (match.near && !wait && lesson > 2) { if (tipT < .5) tip(match.near.need === 'slack' ? `${esc(match.near.p.name)} નો પતંગ દૂર છે: <b>ઢીલ આપો</b>` : `${esc(match.near.p.name)} નો પતંગ નજીક છે: <b>ખેંચો</b>`, 1); }
+}
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+function finish(rank) {
+  state.on = false; touch = null; const top = rank[0], tie = rank.filter(p => p.score === top.score && p.cuts === top.cuts && p.lost === top.lost); $('hud').hidden = true; $('end').hidden = false; crowdU.joy.value = 1; sound.cheer(1); sound.quiet();
+  $('who').textContent = tie.length > 1 ? 'બરાબરી! ' + tie.map(p => p.name).join(', ') : top.i === 0 ? '🏆 તમે જીત્યા!' : '🏆 ' + top.name + ' જીત્યા!'; const tb = $('rows'); tb.textContent = '';
+  rank.forEach((p, i) => { const tr = tb.insertRow(); if (p.i === 0) tr.className = 'me'; for (const v of [gu(i + 1), p.name, gu(p.cuts), gu(p.caught), gu(p.lost), gu(p.score).replace('-', '−')]) tr.insertCell().textContent = v; });
+}
 
 // ---- screen ----
 const sound = new Sound(); let scale = Math.min(devicePixelRatio || 1, 2);
@@ -151,21 +221,37 @@ function size() {
   renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = W / H > 1.5 ? 61 : 68; c.updateProjectionMatrix(); }
 }
 addEventListener('resize', size); size();
-$('go').onclick = () => {
-  sound.start(); $('menu').hidden = true; $('hud').hidden = false; Object.assign(state, { on: true, up: 0, L: 12, el: -4, az: 0, va: 0, ve: 0, nose: 0 }); lesson = 0; $('tip').hidden = false; $('tip').innerHTML = 'પતંગ ચગે છે…'; $('song').textContent = '🎵 ' + sound.name;
+const pickRow = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); fn(Number(b.dataset.v)); });
+let mins = 3, count = 3, level = 1, myKite = 0, wantNight = 0;
+pickRow('mins', v => mins = v); pickRow('level', v => level = v); pickRow('light', v => { wantNight = v; setNight(!!v); }); pickRow('count', v => { count = v; [...document.querySelectorAll('.friend')].forEach((q, i) => q.hidden = i >= v); });
+PATTERNS.forEach((p, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 120; drawPattern(c.getContext('2d'), 120, p); b.dataset.v = i; b.setAttribute('aria-pressed', i === 0); b.setAttribute('aria-label', 'પતંગ ' + gu(i + 1)); b.append(c); $('kites').append(b); }); pickRow('kites', v => myKite = v);
+$('showRules').onclick = () => { $('setup').hidden = true; $('rules').hidden = false; }; $('closeRules').onclick = () => { $('setup').hidden = false; $('rules').hidden = true; };
+$('home').onclick = () => { $('end').hidden = true; $('menu').hidden = false; match = null; };
+const clean = s => s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14);
+async function begin() {
+  const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return; } $('err').textContent = ''; document.activeElement?.blur(); sound.start();
   try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {} navigator.wakeLock?.request('screen').catch(() => {});
-};
+  const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite), order = [2, 0, 1, 3, 4]; // friends fill the roofs from the middle
+  await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES] }); state = match.me; state.on = true; mine.material = papers[myKite];
+  rivals.forEach((r, i) => { if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } const p = match.players[i + 1]; if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); } });
+  $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name;
+}
+$('go').onclick = $('replay').onclick = begin;
 $('song').onclick = () => { $('song').textContent = '🎵 ' + sound.next(); }; $('mute').onclick = () => { const m = sound.mute(); $('mute').textContent = m ? '🔇' : '🔊'; $('mute').setAttribute('aria-pressed', m); };
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); last = 0; });
 let last = 0, slowT = 0, frames = 0, risen = false, hudT = 0;
 function step(dt, t) {
-  crowdU.t.value = t; if (state.on) { if (input.slack > .15) done('slack', dt); fly(dt, t); sound.play(state, dt); if (state.up >= 1 && !risen) { risen = true; teach(); } if (state.up < 1) risen = false; }
-  place(dt, t); moveOthers(t); hudT -= dt; if (state.on && hudT < 0) { hudT = .1; $('far').textContent = gu(Math.round(state.L)) + ' મી'; $('ten').style.transform = `scaleX(${clamp(state.ten, .02, 1)})`; $('wind').textContent = state.windX > 0 ? '→' : '←'; }
+  crowdU.t.value = t; crowdU.joy.value = Math.max(0, crowdU.joy.value - dt * .3);
+  if (state.on) {
+    if (state.input.slack > .15) done('slack', dt); match.step(dt); if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state)); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
+    if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) happen(e);
+  }
+  place(dt, t); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
 function draw() { renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(hands, handCam); }
 function loopFrame(now) {
   requestAnimationFrame(loopFrame); if (window.PAUSE) return; const raw = last ? (now - last) / 1000 : .016; last = now; step(Math.min(.05, raw), now / 1000); draw();
   if (raw < .2) { slowT += raw; if (++frames === 90) { if (slowT / 90 > .024 && scale > .8) { scale = Math.max(.8, scale * .82); size(); } frames = slowT = 0; } } // a slow phone gets a lighter picture
 }
-people(); loadCity().then(() => { $('go').disabled = false; $('go').textContent = 'પતંગ ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
-window.GAME = { state, input, step, draw, renderer, picture };
+people(); loadCity().then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
+window.GAME = { get match() { return match; }, step, draw, renderer };

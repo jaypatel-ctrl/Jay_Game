@@ -16,10 +16,21 @@ export class Sound {
   }
   tone(f, t, len, type, v, f2) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g); g.connect(this.music); o.start(t); o.stop(t + len + .02); }
   hit(t, len, f, v, to = this.music) { const c = this.ctx, s = c.createBufferSource(), k = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = 1.2; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(k); k.connect(g); g.connect(to); s.start(t, Math.random()); s.stop(t + len); }
-  play(k, dt) { // called every frame: wind, firki, and the next notes
+  cheer(v) { // a crowd: many voices sliding up, over a roar
+    const c = this.ctx; if (!c) return; const t = c.currentTime; for (const [f, g, d] of [[900, .5, 0], [1700, .35, .05], [600, .4, .12]]) { const s = c.createBufferSource(), k = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; s.loop = true; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = 1.1; a.gain.setValueAtTime(.0001, t + d); a.gain.linearRampToValueAtTime(g * v * .5, t + d + .18); a.gain.exponentialRampToValueAtTime(.0008, t + d + 2.3); s.connect(k); k.connect(a); a.connect(this.out); s.start(t + d, Math.random()); s.stop(t + d + 2.4); }
+    for (let i = 0; i < 12; i++) { const o = c.createOscillator(), k = c.createBiquadFilter(), a = c.createGain(), at = t + Math.random() * .5, f = 210 + Math.random() * 330; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 1.45, at + .3); o.frequency.linearRampToValueAtTime(f * 1.1, at + 1.1); k.type = 'bandpass'; k.frequency.value = 850 + Math.random() * 900; k.Q.value = 3; a.gain.setValueAtTime(.0001, at); a.gain.linearRampToValueAtTime(.1 * v, at + .1); a.gain.exponentialRampToValueAtTime(.0008, at + 1.2); o.connect(k); k.connect(a); a.connect(this.out); o.start(at); o.stop(at + 1.25); }
+    for (let i = 0; i < 9; i++) this.tone(i % 3 ? 190 : 125, t + i * .11, .14, 'sine', .5 * v, 55); for (let i = 0; i < 3; i++) this.tone(540, t + .1 + i * .24, .2, 'sawtooth', .09 * v, 640);
+  }
+  chime() { if (this.ctx) [660, 880, 1320].forEach((f, i) => this.tone(f, this.ctx.currentTime + i * .09, .3, 'triangle', .3)); }
+  zing() { if (this.ctx) { this.tone(1900, this.ctx.currentTime, .3, 'triangle', .16, 2700); this.hit(this.ctx.currentTime, .25, 3800, .25, this.out); } }
+  tick() { if (this.ctx) this.tone(980, this.ctx.currentTime, .09, 'square', .1); }
+  boom() { if (this.ctx) { this.tone(110, this.ctx.currentTime, .5, 'sine', .2, 38); this.hit(this.ctx.currentTime + .05, .5, 1500, .06, this.out); } }
+  quiet() { if (this.ctx) for (const g of [this.air.g.gain, this.whirr.g.gain, this.dep.gain]) g.setTargetAtTime(0, this.ctx.currentTime, .2); }
+  play(k, dt, fight) { // called every frame: wind, firki, and the next notes
     const c = this.ctx; if (!c) return; const t = c.currentTime, turn = Math.min(1, Math.abs(k.rate) / 70);
     this.air.g.gain.setTargetAtTime(.05 + k.wind * .10 + k.ten * .04, t, .3); this.air.k.frequency.setTargetAtTime(280 + k.wind * 480 + k.ten * 220, t, .3);
     this.whirr.g.gain.setTargetAtTime(turn * .16, t, .05); this.dep.gain.setTargetAtTime(turn * .15, t, .05); this.lfo.frequency.setTargetAtTime(14 + turn * 46, t, .06); this.whirr.k.frequency.setTargetAtTime(1100 + turn * 1500, t, .06);
+    if (fight && Math.random() < dt * 14) this.hit(t, .05, 3000 + Math.random() * 2600, .1 + k.q * .12, this.out); // dor rubbing on dor
     const s = TUNES[this.song], q = 30 / s.bpm / 1; if (this.next_ < t) this.next_ = t + .03;
     while (this.next_ < t + .16) {
       const i = this.beat++, at = this.next_, n = s.m[i % 32], h = s.d[i % 16]; this.next_ += q; const soft = s.w === 'triangle' ? .2 : .07;
