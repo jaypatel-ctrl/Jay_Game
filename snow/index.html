@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Snow Fight Online V2_2</title>
+<title>Snow Fight Online V2_3</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1333;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;color:#fff}
 canvas{display:block;touch-action:none}
@@ -17,7 +17,7 @@ canvas{display:block;touch-action:none}
 .card button{font:inherit;font-weight:700;border:0;border-radius:12px;background:#c62828;color:#fff;padding:12px 28px}
 input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px;margin:2px 0;border:1px solid #cbb;border-radius:8px;user-select:text;-webkit-user-select:text}
 .card{max-height:92vh;overflow:auto}.row button{background:#e9dcc2;color:#27150f;padding:8px 10px;margin:6px 2px}.row button.on{background:#1565c0;color:#fff}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:36px;font-weight:900;letter-spacing:5px}#rc{text-transform:uppercase}#rc::placeholder{text-transform:none}#list button,#lock{background:#e9dcc2;color:#27150f;padding:5px 10px;margin-left:8px;font-size:14px}#lock{margin:0 0 6px;padding:9px 12px}.card #solo{background:#1565c0;padding:12px 16px}.card #addb,.card #back{background:#e9dcc2;color:#27150f;padding:9px 12px;font-size:15px}#back{margin-top:10px}button:disabled{opacity:.45}[hidden]{display:none!important}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:36px;font-weight:900;letter-spacing:5px}#rc{text-transform:uppercase}#rc::placeholder{text-transform:none}#list button,#lock{background:#e9dcc2;color:#27150f;padding:5px 10px;margin-left:8px;font-size:14px}#lock{margin:0 0 6px;padding:9px 12px}.card #solo{background:#1565c0;padding:12px 16px}.card #addb,.card #back{background:#e9dcc2;color:#27150f;padding:9px 12px;font-size:15px}#back{margin-top:10px}#list input{width:150px;padding:4px 8px;margin:0}button:disabled{opacity:.45}[hidden]{display:none!important}
 #xmas{background:#000a}#xmas .card{position:relative;background:linear-gradient(#c62828,#8e1616);color:#fff;border:3px solid #ffd740;padding:26px 18px 22px;animation:pop .35s ease-out}#xmas .tree{font-size:76px;line-height:1.1}#xmas h1{font-size:30px;margin:8px 0 18px}#xmas #xok{background:#fff;color:#a31515}
 #xmas #xx{position:absolute;right:8px;top:8px;width:44px;height:44px;padding:0;border-radius:50%;background:#0003;font-size:20px}@keyframes pop{from{transform:scale(.6);opacity:0}}@media(prefers-reduced-motion:reduce){#xmas .card{animation:none}}</style></head><body>
 <div id="hud"><span id="h"></span><div id="al"><i></i></div></div><div id="msg"></div><div id="st"><i></i></div><button id="bh">⛏️ Dig</button>
@@ -85,11 +85,12 @@ let P=[],balls=[],mounds=[],left=0,nextId=1,ballId=1,moundId=1;            // ho
 let view={p:new Map(),b:new Map(),m:new Map()},me=null,digging=false;          // what is drawn
 function say(s,t=1.8){$('msg').textContent=s;msgT=t}
 const show=id=>{['menu','lobby','board'].forEach(k=>$(k).hidden=k!==id);$('m').hidden=!id;const play=!id;$('hud').style.display=$('bh').style.display=play?'block':'none'};
-const clean=n=>(typeof n==='string'?n:'').slice(0,200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,14)||'Player';
+const clean=n=>(typeof n==='string'?n:'').slice(0,200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().replace(/^(🤖 )?(.*)$/u,(_,b='',t)=>b+t.slice(0,14))||'Player';
 function sendAll(m){for(const c of conns)if(c.open&&!(m.t==='s'&&(c.dataChannel?.bufferedAmount||0)>40000))c.send(m)} // a slow phone skips positions it has not taken yet
 function lobbyMsg(){return{t:'lobby',names:roster.map(r=>r.name),ids:roster.map(r=>r.id),mins}}
-function drawLobby(m){const ul=$('list');ul.textContent='';m.names.forEach((n,i)=>{const li=document.createElement('li');li.textContent=(i?'⛄ ':'👑 ')+n+(m.ids[i]===myId?' (you)':'');ul.appendChild(li);
+function drawLobby(m){const ul=$('list'),old=ul.contains(document.activeElement)&&document.activeElement.dataset.id,at=old&&document.activeElement.selectionStart;ul.textContent='';m.names.forEach((n,i)=>{const li=document.createElement('li');li.textContent=(i?'⛄ ':'👑 ')+n+(m.ids[i]===myId?' (you)':'');ul.appendChild(li);const bot=isHost&&roster.find(r=>r.bot&&r.id===m.ids[i]);if(bot){li.textContent='🤖 ';li.appendChild(nameBox(bot))}
   if(isHost&&i){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','Remove '+n);b.onclick=()=>{if(roster.find(r=>r.id===m.ids[i])?.bot){roster=roster.filter(r=>r.id!==m.ids[i]);refreshLobby()}else if(b.dataset.sure)roster.find(r=>r.id===m.ids[i])?.kick();else{b.dataset.sure=1;b.textContent='Remove?'}};li.appendChild(b)}});
+ if(old){const e=ul.querySelector(`input[data-id="${old}"]`);if(e){e.focus();e.setSelectionRange(at,at)}} // someone joined while a name was being typed
  const bots=roster.some(r=>r.bot);$('lt').textContent=solo?'🤖 Play with computer':'Room';$('code').hidden=$('inv').hidden=solo;$('back').hidden=!solo;$('addb').hidden=!isHost;$('addb').disabled=roster.length>=6;$('lv').hidden=!isHost||!bots;
  $('lock').hidden=!isHost||solo;$('lock').textContent=locked?'🔒 Room locked. Tap to open':'🔓 Everyone here? Lock room';
  $('tm').hidden=$('start').hidden=!isHost;$('start').disabled=m.names.length<2;$('wait').textContent=isHost?(m.names.length<2?(solo?'Add a computer player':'Invite friends or add a computer player'):solo?'Press Start':'Press Start when everyone is in'):'Waiting for '+m.names[0]+' to start…';show('lobby')}
@@ -99,7 +100,14 @@ function fail(t){$('err').textContent=t;leave();show('menu')}
 function leave(){const old=peer;peer=null;hostConn=null;phase='menu';myId=0;if(old)old.destroy();conns=[];hostConn=null;roster=[];phase='menu';isHost=locked=solo=false}
 let locked=false; // host: nobody new can join
 let solo=false,level=1; // solo: only computer players, no internet needed
-function addBot(){if(!isHost||phase==='play'||roster.length>=6)return;let n=1;while(roster.some(r=>r.bot===n))n++;roster.push({id:nextId++,name:'🤖 Computer '+n,c:null,bot:n})}
+function addBot(){if(!isHost||phase==='play'||roster.length>=6)return;let n=1;while(roster.some(r=>r.bot===n))n++;roster.push({id:nextId++,name:botName(n),c:null,bot:n})}
+let botNames={};try{const v=JSON.parse(localStorage.getItem('snowBots'));if(v&&typeof v==='object')botNames=v}catch(e){} // the names given to computer players, kept for next time
+const botName=n=>clean('🤖 '+(clean(botNames[n]||'Computer '+n)));
+function nameBox(r){const e=document.createElement('input');e.dataset.id=r.id;e.maxLength=14;e.value=r.name.slice(3);e.placeholder='Friend\'s name';e.autocomplete='off';e.setAttribute('aria-label','Name of computer player '+r.bot);
+ e.onfocus=()=>{if(e.value==='Computer '+r.bot)e.value=''};
+ e.oninput=()=>{botNames[r.bot]=e.value.trim();r.name=botName(r.bot)};
+ e.onkeydown=k=>{if(k.key==='Enter')e.blur()};
+ e.onblur=()=>{e.value=r.name.slice(3);try{localStorage.setItem('snowBots',JSON.stringify(botNames))}catch(x){}if(isHost&&phase==='lobby')sendAll(lobbyMsg())};return e}
 function playSolo(){leave();unlock();$('err').textContent='';isHost=solo=true;myId=0;nextId=1;roster=[{id:0,name:clean($('n0').value),c:null}];addBot();phase='lobby';drawLobby(lobbyMsg())}
 $('lock').onclick=()=>{locked=!locked;refreshLobby()};
 const PREFIX='sfpol-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ',newCode=()=>Array.from({length:6},()=>LETTERS[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join(''); // 148 million codes, so a stranger cannot guess one
