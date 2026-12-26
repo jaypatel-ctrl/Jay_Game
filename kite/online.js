@@ -1,11 +1,10 @@
 // Online rooms. Phones connect directly to each other with PeerJS (WebRTC), the same way Snow Fight does.
 // Each phone flies its own kite, so steering has no delay. The room maker's phone (the host) judges the
 // string fights, flies the extra kites, and keeps time and score.
-// Everyone sees one shared sky of 400 x 800 units, stretched to fit each screen.
-const PREFIX = 'kitepol-', WW = 400, WH = 800, MAX = 6, SEND = 1 / 15;
-const HAND = [.2, .6, .4, .1, .7, .5];                 // where each player stands on the terrace
+// Everyone sees one shared sky of 400 x 800 units, each from their own hand on the same terrace.
+const PREFIX = 'kitepol-', MAX = 6, SEND = 1 / 15;
+const HAND = [.5, .36, .64, .43, .57, .3];             // where each player stands on the terrace
 const AWAY = 4000, GONE = 90000, GIVE_UP = 90000;      // ms: kite comes down, player is removed, stop trying to join
-const px = v => v * W / WW, py = v => v * H / WH;
 const lim = (v, a, b) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a;
 const r2 = v => Math.round(v * 100) / 100;
 const clean = n => (typeof n === 'string' ? n : '').slice(0, 200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14); // the last two ranges flip text direction
@@ -27,7 +26,7 @@ let my = null, sendT = 0, heard = 0, joinTimer = 0, joinStart = 0, wake = null, 
 const PANELS = ['home', 'make', 'join', 'lobby', 'setup', 'board'];
 function show(id) {
   PANELS.forEach(p => $(p).hidden = p !== id); $('m').style.display = id ? 'flex' : 'none';
-  const play = !id; $('dh').style.display = $('sg').style.display = play ? 'block' : 'none'; $('lv').hidden = !play || !online;
+  const play = !id; $('pl').style.display = $('dh').style.display = $('sg').style.display = play ? 'block' : 'none'; $('lv').hidden = !play || !online;
 }
 const saveName = n => { try { localStorage.kiteName = n; } catch {} };
 const lastName = () => { try { return localStorage.kiteName || ''; } catch { return ''; } };
@@ -53,7 +52,7 @@ function leave() {
   clearTimeout(joinTimer); attempt++;
   if (isHost) tellAll({ t: 'bye' }); else tell({ t: 'bye' });
   const old = peer; peer = link = null; if (old) setTimeout(() => old.destroy(), 150); // let the goodbye go out first
-  roster = []; names = {}; G = view = my = online = null; mySlot = -1; isHost = locked = false; phase = 'menu'; hold = dheel = false; msgT = 0;
+  roster = []; names = {}; G = view = my = online = null; mySlot = -1; isHost = locked = false; phase = 'menu'; letGo(); msgT = 0;
   $('bw').textContent = ''; $('again').hidden = false; $('mk').disabled = $('jb').disabled = false; resetLeave();
   try { wake?.release(); } catch {} wake = null;
 }
@@ -206,7 +205,7 @@ const tick = setInterval(() => {
   if (peer && !peer.destroyed && peer.disconnected && isHost && phase !== 'menu') peer.reconnect(); // stay findable
   if (isHost) { for (const r of roster) if (r.c && now - r.seen > GONE) r.c.close(); tellAll({ t: 'hi' }); } else tell({ t: 'hi' });
 }, 3000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { hold = dheel = false; return; } if (phase === 'play') stayAwake(); if (isHost && peer?.disconnected && !peer.destroyed) peer.reconnect(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); return; } if (phase === 'play') stayAwake(); if (isHost && peer?.disconnected && !peer.destroyed) peer.reconnect(); });
 addEventListener('pagehide', e => { if (!e.persisted) { if (isHost) tellAll({ t: 'bye' }); else tell({ t: 'bye' }); } });
 
 // ---- a round, on every phone ----
@@ -215,10 +214,10 @@ $('start').onclick = () => {
   G = { left: opt.mins * 60, p: {}, bots: [], fights: new Map(), duels: [], botId: 100, botT: 0 };
   phase = 'play'; roster.forEach(addPlayer); tellAll({ t: 'go', opt, life: 0 }); spread(); begin(0);
 };
-const freshKite = life => ({ x: HAND[mySlot] * WW, y: 670, a: 0, z: 1, up: 0, reel: 100, safe: 3, life });
+const freshKite = life => ({ ...newKite(HAND[mySlot] * WW), life });
 function begin(life) {
-  phase = 'play'; run = false; view = null; heard = performance.now(); my = freshKite(life); loose = []; fw = []; hold = dheel = false; msgT = 0;
-  if (night !== !!opt.night) night = !!opt.night; size(); beat = 0; beatT = 0; horn = 5; songLabel(); online = play; show(''); pipudi(); stayAwake();
+  phase = 'play'; run = false; view = null; heard = performance.now(); my = freshKite(life); loose = []; fw = []; letGo(); msgT = 0;
+  night = !!opt.night; beat = 0; beatT = 0; horn = 5; songLabel(); online = play; show(''); pipudi(); stayAwake();
 }
 function takeView(m) {
   if (phase !== 'play') return;
@@ -232,32 +231,16 @@ const nameOf = id => id >= 100 ? '🤖' : names[id] || 'મિત્ર';
 function onCut(m) {
   if (phase !== 'play') return;
   const mineLost = m.l === mySlot, k = mineLost ? my : view?.k.get(m.l);
-  if (k) loose.push({ x: px(k.x), y: py(k.y), a: k.a, cols: COLS[m.l % 6], vx: wind * 3, s: 28 / Math.pow(k.z, .55) });
+  if (k) loose.push({ x: k.x, y: k.y, a: k.a, z: k.z, cols: COLS[m.l % 6] });
   if (mineLost) { my = freshKite(m.life); hold = dheel = false; say(m.w >= 100 ? 'તમારી કપાઈ!' : nameOf(m.w) + ' એ કાપી!'); tone(300, .6, 'triangle', .2, 90); }
   else if (m.w === mySlot) { say(m.l >= 100 ? 'કાયપો છે!' : nameOf(m.l) + ' નો પતંગ કાપ્યો!'); dhol(); pipudi(); }
   else if (m.l < 100) say(m.w >= 100 ? nameOf(m.l) + ' ની કપાઈ!' : nameOf(m.w) + ' એ ' + nameOf(m.l) + ' નો કાપ્યો!');
 }
-function flyMine(dt, t) { // same handling as the one-phone game
-  my.safe -= dt; const d = dheel && my.reel > 0;
-  if (my.up < 1) {
-    my.up = Math.min(1, my.up + dt * (hold ? .2 : .12)); const u = my.up * my.up * (3 - 2 * my.up);
-    my.y = 670 + (WH * .42 - 670) * u; my.x = HAND[mySlot] * WW + Math.sin(t * 3) * 16 * (1 - my.up) + wind * u; my.a = Math.sin(t * 5) * .3 * (1 - my.up); my.safe = Math.max(my.safe, .8);
-  } else if (d) {
-    my.z = Math.min(24, my.z + dt * (hold ? 5.2 : 3.6)); my.reel = Math.max(0, my.reel - 4 * dt);
-    const v = (hold ? 190 : 95) / Math.sqrt(my.z) * dt, k = Math.min(1, dt * .35);
-    my.x += Math.sin(my.a) * v + wind * dt / Math.sqrt(my.z); my.y -= Math.cos(my.a) * v + 8 * dt; my.x += (WW * .74 - my.x) * k; my.y += (WH * .55 - 150 - my.y) * k;
-  } else if (hold) {
-    const v = 150 / Math.sqrt(my.z) * dt; my.x += Math.sin(my.a) * v; my.y -= Math.cos(my.a) * v; my.z = Math.max(1, my.z - dt * (.3 + my.z * .08)); my.reel = Math.min(100, my.reel + 9 * dt);
-  } else { my.a += 2.1 * dt; my.y += 14 / my.z * dt; my.x += wind * dt / my.z; }
-  my.x = Math.max(14, Math.min(WW - 14, my.x)); my.y = Math.max(75, Math.min(WH * .7, my.y));
-  return d ? 2 : hold ? 1 : 0;
-}
-
 // ---- host: judge the round ----
 function addPlayer(r) {
   const old = G.p[r.slot];
   if (old) { old.life++; old.up = 0; old.air = 0; old.at = performance.now(); return; }
-  G.p[r.slot] = { id: r.slot, hx: HAND[r.slot] * WW, hy: 730, x: HAND[r.slot] * WW, y: 670, a: 0, z: 1, up: 0, mode: 0, safe: 3, life: 0, tired: [0, 0, 0], air: 0, cut: 0, lost: 0, at: performance.now() };
+  G.p[r.slot] = { id: r.slot, hx: HAND[r.slot] * WW, hy: BASE, x: HAND[r.slot] * WW, y: 600, a: 0, z: 1, up: 0, mode: 0, safe: 3, life: 0, tired: [0, 0, 0], air: 0, cut: 0, lost: 0, at: performance.now() };
 }
 function hearKite(p, m) {
   if (!p || m.life !== p.life) return; // sent before the phone knew its kite was cut
@@ -309,24 +292,17 @@ function snapshot() {
   return { t: 's', left: r2(G.left), wind: r2(wind), k: [...Object.values(G.p).filter(p => p.id === 0 || now - p.at < AWAY), ...G.bots].map(row), d: G.duels, sc: Object.values(G.p).map(p => [p.id, p.cut, p.lost]) };
 }
 function board(rows) {
-  phase = 'end'; online = null; hold = dheel = false; G = null; my = null; const tb = $('rows'); tb.textContent = '';
-  rows.forEach(([id, n, cut, lost], i) => { const tr = tb.insertRow(); [i === 0 ? '🏆' : gu(i + 1), n, gu(cut), gu(lost)].forEach(v => tr.insertCell().textContent = v); if (id === mySlot) tr.style.background = '#ffe08a'; });
+  phase = 'end'; online = null; letGo(); G = null; my = null; const tb = $('rows'); tb.textContent = '';
+  rows.forEach(([id, n, cut, lost], i) => { const tr = tb.insertRow(); [i === 0 ? '🏆' : gu(i + 1), n, gu(cut), gu(lost)].forEach(v => tr.insertCell().textContent = v); if (id === mySlot) tr.className = 'mine'; });
   $('again').hidden = !isHost; $('bw').textContent = isHost ? '' : (names[0] || 'મિત્ર') + ' ફરી શરૂ કરે તેની રાહ જુઓ…'; show('board'); dhol(); pipudi();
 }
 
 // ---- every frame ----
-function outline(s, a, b, font, col = '#fff') { x.font = font; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = '#000a'; x.strokeText(s, a, b); x.fillStyle = col; x.fillText(s, a, b); }
-const tilt = a => Math.atan2(Math.sin(a) * W / WW, Math.cos(a) * H / WH); // the sky is stretched, so point the kite where it really goes
-function drawHand(slot, reel) {
-  const a = px(HAND[slot] * WW), b = py(730);
-  if (slot !== mySlot) { person(x, a, H - 22, 1.9, COLS[slot][0]); label(nameOf(slot), a, H - 6); return; }
-  disc(x, '#8a5a3b', a, b + 4, 9); x.strokeStyle = '#8a5a3b'; x.lineWidth = 11; x.lineCap = 'round'; x.beginPath(); x.moveTo(a + 34, H + 10); x.lineTo(a + 3, b + 8); x.moveTo(a - 40, H + 10); x.lineTo(a - 30, b + 38); x.stroke(); x.lineCap = 'butt';
-  const fx = a - 30, fy = b + 30; rect(x, '#6d3f1f', fx - 20, fy - 3, 40, 6); rect(x, COLS[slot][0], fx - 3 - 10 * reel / 100, fy - 13, 6 + 20 * reel / 100, 26); rect(x, '#8b5a2b', fx - 16, fy - 15, 4, 30); rect(x, '#8b5a2b', fx + 12, fy - 15, 4, 30);
-}
 function play(dt, t) {
   music(dt); horn -= dt; if (horn < 0) { pipudi(); horn = 7 + Math.random() * 9; }
   if (view && !isHost) wind = view.wind;
-  const mode = flyMine(dt, t), me_ = { t: 'k', life: my.life, x: r2(my.x), y: r2(my.y), a: r2(my.a), z: r2(my.z), up: my.up < 1 ? Math.min(.99, r2(my.up)) : 1, mode, safe: my.safe > 0 ? 1 : 0 };
+  const hx = HAND[mySlot] * WW, mode = fly(my, hx, dt, t); follow(my, hx, dt);
+  const me_ = { t: 'k', life: my.life, x: r2(my.x), y: r2(my.y), a: r2(my.a), z: r2(my.z), up: my.up < 1 ? Math.min(.99, r2(my.up)) : 1, mode, safe: my.safe > 0 ? 1 : 0 };
   if (isHost) { hearKite(G.p[0], me_); judge(dt); if (!G) return; }
   sendT -= dt;
   if (sendT <= 0) {
@@ -342,35 +318,23 @@ function play(dt, t) {
     if (k.id === mySlot) continue;
     k.x += (k.tx - k.x) * e; k.y += (k.ty - k.y) * e; k.a += (k.ta - k.a) * e; k.z += (k.tz - k.z) * e; list.push(k);
   }
-  const meK = { ...my, id: mySlot, mode, hx: HAND[mySlot] * WW, hy: 730, col: mySlot }; list.sort((a, b) => b.z - a.z); list.push(meK);
-  for (const s of Object.keys(names).map(Number)) if (s !== mySlot && view?.k.has(s)) drawHand(s);
+  const mine = strand({ ...my, id: mySlot, mode, hx, hy: BASE }); list.sort((a, b) => b.z - a.z);
   for (const k of list) {
-    const mine = k === meK, line = strand(k).map(q => ({ x: px(q.x), y: py(q.y) }));
-    string(line, mine ? '#fff' : k.id < 100 ? (night ? COLS[k.col][0] : shade(COLS[k.col][0], .7)) : night ? '#dfe6ff66' : '#2b2b2b99');
-    if (night && k.up >= 1) tukkal(line);
-    if ((mine ? my.safe > 0 : k.safe) && Math.floor(t * 7.7) % 2) continue;
-    const s = (k.id < 100 ? 30 : 26) / Math.pow(k.z, .55), at = { x: px(k.x), y: py(k.y), a: tilt(k.a) }; kite(at, COLS[k.col], s);
-    label(mine ? 'તમે' : nameOf(k.id), at.x, at.y + s * 1.4 + 12);
+    const line = onScreen(strand(k)); string(line, k.id < 100 ? lineCol(COLS[k.col][0]) : night ? '#dfe6ff88' : '#2b2b2b99', 1.2); if (night && k.up >= 1) tukkal(line);
+    if (!(k.safe && Math.floor(t * 7.7) % 2)) drawKite(k, COLS[k.col], nameOf(k.id), t);
   }
-  drawHand(mySlot, my.reel);
-  for (const [a, b, m, hx, hy, near] of view?.d || []) {
-    const mineIn = a === mySlot || b === mySlot, X = px(hx), Y = py(hy);
-    if (m < 0) { if (near === mySlot) outline('ઢીલ આપો!', X, Y - 8, 'bold 12px system-ui'); continue; }
-    for (let j = 0; j < 5; j++) rect(x, j % 2 ? '#fff' : '#ffd54f', X + Math.random() * 14 - 7, Y + Math.random() * 14 - 7, 2.5, 2.5);
-    if (!mineIn) continue;
-    if (Math.random() < .4) tone(1500 + Math.random() * 900, .04, 'square', .02);
-    const mm = a === mySlot ? m : 1 - m, bx = Math.max(56, Math.min(W - 56, X)); // green = you are winning
-    rect(x, '#0009', bx - 52, Y - 38, 104, 25); rect(x, mm > .5 ? '#4cd964' : '#ff453a', bx - 48, Y - 20, 96 * mm, 5);
-    x.fillStyle = '#fff'; x.font = 'bold 12px system-ui'; x.textAlign = 'center'; x.fillText('પેચ! ' + nameOf(a === mySlot ? b : a), bx, Y - 25);
+  drawMine(my, COLS[mySlot], mine, mode, dt, t);
+  for (const [a, b, m, hx_, hy, near] of view?.d || []) {
+    const q = P(hx_, hy); if (m < 0) { if (near === mySlot) needSlack(q); continue; }
+    if (a === mySlot || b === mySlot) { if (Math.random() < .4) tone(1500 + Math.random() * 900, .04, 'square', .02); fightMeter(q, nameOf(a === mySlot ? b : a), a === mySlot ? m : 1 - m); }
+    else for (let j = 0; j < 5; j++) rect(x, j % 2 ? '#fff' : '#ffd54f', q.x + Math.random() * 14 - 7, q.y + Math.random() * 14 - 7, 2.5, 2.5);
   }
   // score and time
-  const score = (view?.sc || []).slice().sort((a, b) => b[1] - a[1] || a[2] - b[2]), mineS = score.find(s => s[0] === mySlot), sec = Math.max(0, Math.ceil(view?.left ?? opt.mins * 60));
-  rect(x, '#0006', 8, 8, W - 16, 30); x.fillStyle = '#fff'; x.font = 'bold 14px system-ui'; x.textAlign = 'left';
-  x.fillText('કાપી: ' + gu(mineS ? mineS[1] : 0) + '  ફીરકી: ' + gu(my.reel | 0) + '%', 16, 28); x.textAlign = 'right'; x.fillText('⏱ ' + gu((sec / 60 | 0) + ':' + String(sec % 60).padStart(2, '0')) + '  પવન ' + (wind > 0 ? '→' : '←'), W - 16, 28);
-  x.textAlign = 'left'; x.fillText('દૂર: ' + gu(my.z * 100 | 0) + ' મી', 16, 58);
+  const score = (view?.sc || []).slice().sort((a, b) => b[1] - a[1] || a[2] - b[2]), mineS = score.find(s => s[0] === mySlot);
+  drawPads(stick, my.reel); hud(mineS ? mineS[1] : 0, my, view?.left ?? opt.mins * 60);
   x.font = 'bold 12px system-ui'; x.textAlign = 'right';
   score.forEach(([id, cut], i) => { const Y = 100 + i * 18, s = nameOf(id) + '  ' + gu(cut); x.lineWidth = 3; x.strokeStyle = '#000a'; x.strokeText(s, W - 26, Y); x.fillStyle = '#fff'; x.fillText(s, W - 26, Y); disc(x, COLS[id % 6][0], W - 16, Y - 4, 5); });
-  if (my.up < 1) outline('પતંગ ચગે છે… દબાવો તો ઠુમકા', W / 2, H * .3 + 34, 'bold 17px system-ui');
+  if (my.up < 1) climbing();
   if (!isHost && performance.now() - heard > 2500) outline(link?.open ? (names[0] || 'મિત્ર') + ' ના ફોનની રાહ જોવાય છે…' : 'ફરી જોડાય છે…', W / 2, H * .5, 'bold 17px system-ui');
 }
 
