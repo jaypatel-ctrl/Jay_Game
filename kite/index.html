@@ -48,11 +48,12 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}td,th{padd
 <input id="n0" placeholder="તમારું નામ" maxlength="14" autocomplete="off">
 <p style="margin:8px 0 0"><b>કેટલા કોમ્પ્યુટર?</b></p>
 <div class="row" id="cn"><button data-v="1">૧</button><button data-v="2" class="on">૨</button><button data-v="3">૩</button><button data-v="4">૪</button><button data-v="5">૫</button></div>
+<p style="margin:8px 0 2px"><b>🤖 કોમ્પ્યુટરનાં નામ</b> (મિત્રનું નામ લખી શકો)</p>
+<input class="fr" placeholder="કોમ્પ્યુટર ૧" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૨" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૩" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૪" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૫" maxlength="14" autocomplete="off" hidden>
 <div class="row" id="lvl"><button data-v="0">સહેલું</button><button data-v="1" class="on">મધ્યમ</button><button data-v="2">અઘરું</button></div>
 <div class="row" id="md"><button data-v="0" class="on">☀️ સવાર</button><button data-v="1">🌙 રાત</button></div>
 <div class="row" id="tm"><button data-v="2" class="on">૨ મિનિટ</button><button data-v="3">૩ મિનિટ</button><button data-v="5">૫ મિનિટ</button></div>
 <p id="err" style="color:#c8321f;margin:4px 0"></p><button id="b">ચગાવો!</button>
-<details><summary style="margin-top:10px">કોમ્પ્યુટરને નામ આપો</summary><input class="fr" placeholder="કોમ્પ્યુટર ૧" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૨" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૩" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૪" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૫" maxlength="14" autocomplete="off" hidden></details>
 <details><summary style="margin-top:10px">કેવી રીતે રમવું?</summary><p>સ્ક્રીન દબાવો = ખેંચ<br>છોડો = પતંગ ગોળ ફરે<br><b>ઢીલ</b> બટન = પતંગ દૂર જાય<br>દોરી અડે ત્યારે ખેંચ અને ઢીલ વારાફરતી આપો. એક જ ચાલુ રાખો તો પકડ ઢીલી પડે</p></details><button class="back" data-back>← પાછા</button></div>
 <div id="board" hidden><h1 id="bt">⏱️ સમય પૂરો!</h1><table><thead><tr><th>ક્રમ</th><th>નામ</th><th>કાપ્યા</th><th>કપાયા</th></tr></thead><tbody id="rows"></tbody></table><p id="bw"></p><button id="again">ફરી રમો</button><br><button class="back" id="bh">મુખ્ય પાનું</button></div></div></div>
 <button id="sg"></button><button id="lv" hidden>✕ રૂમ છોડો</button>
