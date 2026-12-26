@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#14202c"><link rel="icon" href="data:,">
+<title>પોળની ઉત્તરાયણ</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#14202c;color:#fff;font-family:system-ui,'Noto Sans Gujarati',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+#root{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:none}canvas{display:block}[hidden]{display:none!important}
+button{font:inherit;font-weight:700;color:#fff;border:0;border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #ffc65c;outline-offset:2px}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.card{box-sizing:border-box;max-height:94%;overflow:auto;width:min(560px,86%);background:#14202cf0;border:1px solid #8fa9bf55;border-radius:22px;padding:18px 24px;text-align:center}
+h1{font-size:27px;margin:0 0 10px}.how{display:flex;gap:10px;margin:0 0 14px}.how div{flex:1;background:#2b4054;border-radius:14px;padding:10px 6px;font-size:14px;line-height:1.4}.how b{display:block;font-size:18px;color:#ffd675}.how span{font-size:26px;display:block;line-height:1.2}
+#go{background:#d2451a;font-size:20px;padding:13px 40px}#go:disabled{opacity:.6}
+#hud{position:absolute;inset:0;pointer-events:none}#hud button{pointer-events:auto;background:#14202cc4;height:44px;padding:0 14px;font-size:15px}
+.l{position:absolute;left:max(14px,env(safe-area-inset-left));top:12px;background:#14202cc4;border-radius:14px;padding:8px 14px;font-weight:700;font-size:19px}.l small{font-size:13px;font-weight:600}.bar{width:120px;height:7px;border-radius:4px;background:#ffffff38;overflow:hidden;margin-top:3px}#ten{height:100%;background:#ffb02e;transform-origin:0 0}
+.r{position:absolute;right:max(14px,env(safe-area-inset-right));top:12px;display:flex;gap:8px}
+#tip{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#14202cd9;border-radius:14px;padding:10px 18px;font-size:17px;white-space:nowrap}#tip b{color:#ffd675}
+</style></head><body><div id="root"><canvas id="c"></canvas>
+<div id="hud" hidden><div class="l"><span id="far"></span> <small>પવન <span id="wind"></span></small><br><small>દોરીનું તાણ</small><div class="bar"><div id="ten"></div></div></div><div id="tip" hidden></div><div class="r"><button id="song"></button><button id="mute" aria-label="અવાજ બંધ" aria-pressed="false">🔊</button></div></div>
+<div id="menu"><div class="card"><h1>🪁 પોળની ઉત્તરાયણ</h1><div class="how"><div><span>👇</span><b>ખેંચ</b>આંગળી નીચે ખસેડો</div><div><span>👆</span><b>ઢીલ</b>દબાવી રાખીને ઉપર ખસેડો</div><div><span>👈 👉</span><b>વળાંક</b>ડાબે કે જમણે ટેપ કરો</div></div><button id="go" disabled>ખૂલે છે…</button></div></div>
+</div><script>/*GAME*/</script></body></html>
