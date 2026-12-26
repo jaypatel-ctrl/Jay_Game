@@ -60,10 +60,10 @@ function lobby() {
   const lengths = [1, 0].flatMap(down => [...Array(cap).keys()].map(i => cap - i).filter(p => p > 2).map(p => [down * 100 + p, shape(p, down) + ' (' + about(roundsFor(p, down)) + ')']));
   return [h('div', { class: 'top' }, leaveBtn(), langs()),
     h('div', { class: 'stack' }, h('p', { class: 'code-big' }, code), btn(t('invite'), invite, isHost && N > 1 ? 'go two' : 'go'), copied && h('p', { class: 'mid', role: 'status' }, copied === true ? t('copied') : copied)),
-    h('ul', { class: 'people box' }, people.map(p => h('li', null, h('b', null, p.name + (p.id === myId ? ' (' + t('you') + ')' : '')),
+    h('ul', { class: 'people box' }, people.map(p => h('li', null, isHost && p.bot ? [h('span', null, '🤖'), h('input', { value: botName(p.id), maxlength: 14, placeholder: t('botHint'), 'aria-label': t('botHint'), autocomplete: 'off', oninput: e => renameBot(p.id, e.target.value) })] : h('b', null, p.name + (p.id === myId ? ' (' + t('you') + ')' : '')),
       isHost && p.id !== 0 && btn(sureId === p.id ? t('sure') : '✕', () => { if (sureId === p.id || p.bot) { sureId = -1; kick(p.id); } else { sureId = p.id; draw(); } }, sureId === p.id ? 'red' : '', { 'aria-label': t('kick', p.name) })))),
     isHost ? h('div', { class: 'stack' },
-      h('div', { class: 'top' }, btn(t(locked ? 'unlock' : 'lock'), () => { locked = !locked; draw(); }, '', { 'aria-pressed': String(locked) }), btn(t('bot'), () => { let i = 1; while (people.some(p => p.name === '🤖 ' + i)) i++; addBot('🤖 ' + i); }, '', { disabled: N >= MAX_PLAYERS })),
+      h('div', { class: 'top' }, btn(t(locked ? 'unlock' : 'lock'), () => { locked = !locked; draw(); }, '', { 'aria-pressed': String(locked) }), btn(t('bot'), addBot, '', { disabled: N >= MAX_PLAYERS })),
       h('div', { class: 'set box' }, h('label', { class: 'long' }, h('b', null, t('long')), choice(t('long'), opt.down * 100 + peak, lengths, v => { opt.down = v >= 100 ? 1 : 0; opt.peak = v % 100 === cap ? MAX_CARDS : v % 100; })[1]), h('p', { class: 'soft' }, about(seq)), cap < MAX_CARDS && h('p', { class: 'soft' }, t('peakWhy', N, cap)),
         choice(t('score'), opt.score, [[0, t('s0')], [1, t('s1')]], v => opt.score = v), choice(t('hook'), opt.hook, [[1, t('on')], [0, t('off')]], v => opt.hook = v)),
       h('p', { class: 'mid' }, t(N < 2 ? 'need2' : 'ready')), btn(t('start'), () => { wakeSound(); startGame(); }, 'go', { disabled: N < 2 }))
@@ -78,7 +78,7 @@ async function invite() {
 function leaveBtn() { const b = btn(t('leave'), () => { if (b.dataset.sure) { leave(); goHome(); } else { b.dataset.sure = 1; b.textContent = t('leaveSure'); b.className = 'red'; } }); return b; }
 
 // ---- the table ----
-const nameAt = s => s === view.me ? t('you') : view.names[s];
+const nameAt = s => view.names[s], nameYou = s => nameAt(s) + (s === view.me ? ' (' + t('you') + ')' : '');
 // Where the players sit, going round the way play goes, from you at the bottom middle. 0 to 1 across and down the table.
 const LEFT = { 2: [], 3: [.3], 4: [.5], 5: [.62], 6: [.76, .24], 7: [.82, .4], 8: [.9, .5, .1], 9: [1, .66, .32], 10: [1, .667, .333, 0] };
 function places(N) {
@@ -128,7 +128,7 @@ function playPicked() { if (picked < 0 || sent || trouble) return; sent = true; 
 const placed = v => v.names.map((_, s) => s).sort((a, b) => v.pts[b] - v.pts[a]);
 function ranking(v) { // old points + this round = new points
   const last = v.hist[v.hist.length - 1], top = Math.max(...v.pts);
-  return h('div', { class: 'ranks' }, placed(v).map(s => h('div', { class: 'rk' + (s === v.me ? ' me' : '') }, h('b', { class: 'nm' }, (top && v.pts[s] === top ? '👑 ' : '') + nameAt(s)), h('b', { class: 'total' }, v.pts[s]),
+  return h('div', { class: 'ranks' }, placed(v).map(s => h('div', { class: 'rk' + (s === v.me ? ' me' : '') }, h('b', { class: 'nm' }, (top && v.pts[s] === top ? '👑 ' : '') + nameYou(s)), h('b', { class: 'total' }, v.pts[s]),
     last && h('span', null, t('result', last[1][s], last[2][s]) + (last[3][s] ? ' ✓' : ' ✗')), last && h('span', { class: last[3][s] ? 'hit' : 'miss' }, `${v.pts[s] - last[3][s]} + ${last[3][s]} = ${v.pts[s]}`))));
 }
 function allRounds(v) { // each cell is the points won in that round
@@ -159,7 +159,7 @@ let awake = null;
 async function stayAwake() { try { if (phase === 'menu') { awake?.release(); awake = null; } else if ((!awake || awake.released) && !document.hidden) awake = await navigator.wakeLock.request('screen'); } catch {} }
 
 function draw(old) { // old: the view before this one, when a new one has just come in
-  const typing = document.activeElement?.tagName === 'INPUT' ? app.querySelectorAll('input') : [], at = [...typing].indexOf(document.activeElement);
+  const typing = document.activeElement?.tagName === 'INPUT' ? app.querySelectorAll('input') : [], at = [...typing].indexOf(document.activeElement), caret = typing[at]?.selectionStart;
   const key = v => v && [v.r, v.ph, v.turn, v.trick.length].join();
   if (phase !== 'game' || old !== undefined && key(old) !== key(view)) hint = '';
   if (phase === 'game' && old !== undefined) { sent = false; if (!view.hand.includes(picked)) picked = -1; } // a new table has come in
@@ -168,7 +168,7 @@ function draw(old) { // old: the view before this one, when a new one has just c
   if (phase !== 'menu') { busy = false; note = ''; } if (phase !== 'lobby') { copied = false; sureId = -1; }
   const parts = phase === 'game' ? (view.ph === 'score' || view.ph === 'end' ? roundEnd() : table()) : phase === 'lobby' ? lobby() : { home, make, join }[page]();
   const open = app.querySelector('details')?.open, y = scrollY; app.replaceChildren(...parts.filter(Boolean)); const d = app.querySelector('details'); if (d && open) d.open = true;
-  if (at >= 0) app.querySelectorAll('input')[at]?.focus(); scrollTo(0, y);
+  if (at >= 0) { const f = app.querySelectorAll('input')[at]; f?.focus(); f?.setSelectionRange(caret, caret); } scrollTo(0, y);
   if (dlg.open) { if (phase === 'game') fillScores(); else dlg.close(); }
   stayAwake();
 }

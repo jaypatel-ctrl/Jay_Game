@@ -1,9 +1,10 @@
 // Online rooms. Phones connect to the room maker's phone (the host) with PeerJS (WebRTC), the same way the kite and snow games do.
 // The host shuffles, checks every move against rules.js, and sends each phone only its own cards.
 // What the screen shows is in screen.js: it reads the variables below, and online.js calls draw() and goHome().
+const BOT = '🤖 ', LONGEST = 14 + BOT.length; // a computer player's name always starts with the robot
 const PREFIX = 'kachuful-', GONE = 40000, GIVE_UP = 90000, GIVE_UP_PLAYING = 900000; // ms: phone counts as gone, stop trying to join, stop trying to come back
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', newCode = () => Array.from({ length: 6 }, () => LETTERS[randomBelow(23)]).join(''); // 148 million codes, so a stranger cannot guess one
-const clean = n => (typeof n === 'string' ? n : '').slice(0, 200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14); // the last two ranges flip text direction
+const clean = (n, most = 14) => (typeof n === 'string' ? n : '').slice(0, 200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, most); // the last two ranges flip text direction
 const keep = (store, key, v) => { try { if (v === null) store.removeItem(key); else store.setItem(key, JSON.stringify(v)); } catch {} };
 const kept = (store, key) => { try { return JSON.parse(store.getItem(key)); } catch { return null; } };
 
@@ -91,7 +92,16 @@ function kick(id) { // the room locks too, or the same person could walk straigh
   if (c) { post(c, { t: 'no', why: 'kicked' }); setTimeout(() => c.close(), 500); }
   step();
 }
-function addBot(name) { if (roster.length < MAX_PLAYERS) { roster.push({ id: nextId++, name, bot: true, on: true, seat: -1 }); step(); } }
+function addBot() {
+  if (roster.length >= MAX_PLAYERS) return;
+  let no = 1; while (roster.some(r => r.no === no)) no++;
+  roster.push({ id: nextId++, no, called: '', name: BOT + no, bot: true, on: true, seat: -1 }); step();
+}
+const botName = id => roster.find(r => r.id === id)?.called || '';
+function renameBot(id, typed) { // a friend's name for a computer player; without one it keeps its number
+  const r = roster.find(q => q.id === id && q.bot); if (!r || G) return;
+  r.called = clean(typed); r.name = BOT + (r.called || r.no); roster.forEach(q => { if (q.id) tell(q); }); // this phone is not drawn again while its owner is typing
+}
 
 // ---- host: run the game ----
 function startGame() {
@@ -165,14 +175,14 @@ function okView(v) {
     && int(v.dealer, 0, N - 1) && int(v.turn, 0, N - 1) && int(v.win, -1, N - 1) && int(v.ban, -1, MAX_CARDS) && all(v.bids, -1, MAX_CARDS) && all(v.won, 0, MAX_CARDS) && all(v.pts, 0, big) && all(v.off, 0, 1)
     && Array.isArray(v.hand) && v.hand.length <= v.n && v.hand.every(card) && Array.isArray(v.trick) && v.trick.length <= N && v.trick.every(t => Array.isArray(t) && int(t[0], 0, N - 1) && card(t[1]))
     && Array.isArray(v.hist) && v.hist.length <= v.tot && v.hist.every(h => Array.isArray(h) && int(h[0], 1, MAX_CARDS) && all(h[1], 0, MAX_CARDS) && all(h[2], 0, MAX_CARDS) && all(h[3], 0, big)) && (v.ph !== 'score' && v.ph !== 'end' || v.hist.length);
-  return good ? { ...v, opt: { score: bit(v.opt?.score) }, names: v.names.map(n => clean(n) || '?') } : null;
+  return good ? { ...v, opt: { score: bit(v.opt?.score) }, names: v.names.map(n => clean(n, LONGEST) || '?') } : null;
 }
 function hear(m) {
   if (m.t === 'you') { if (int(m.id, 1, 1e9)) myId = m.id; }
   else if (m.t === 'no') { const why = ['locked', 'full', 'kicked', 'other'].includes(m.why) ? m.why : 'closed'; leave(); goHome(why); }
   else if (m.t === 'bye') { leave(); goHome('closed'); }
   else if (m.t === 'room' && Array.isArray(m.people)) {
-    people = m.people.slice(0, MAX_PLAYERS).filter(p => p && int(p.id, 0, 1e9)).map(p => ({ id: p.id, name: clean(p.name) || '?', bot: bit(p.bot) }));
+    people = m.people.slice(0, MAX_PLAYERS).filter(p => p && int(p.id, 0, 1e9)).map(p => ({ id: p.id, name: clean(p.name, LONGEST) || '?', bot: bit(p.bot) }));
     if (!isHost) opt = { peak: int(m.opt?.peak, 1, MAX_CARDS) ? m.opt.peak : MAX_CARDS, down: bit(m.opt?.down), score: bit(m.opt?.score), hook: bit(m.opt?.hook) };
     phase = 'lobby'; view = null; draw();
   } else if (m.t === 'view') { const v = okView(m.v); if (v) { const old = view; view = v; phase = 'game'; draw(old); } }

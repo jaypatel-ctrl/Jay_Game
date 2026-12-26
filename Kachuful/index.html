@@ -8,14 +8,16 @@
 <meta property="og:description" content="રમવા માટે લિંક ખોલો. ખાતાની જરૂર નથી. Tap to join, no account needed.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#0c6848">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23a8321f'/%3E%3Cpath d='M12 3C9 7 4 9.500 4 14a4 4 0 0 0 7 2.600C11 19 10 20.500 9 21h6c-1-.5-2-2-2-4.400A4 4 0 0 0 20 14c0-4.500-5-7-8-11Z' fill='%23f7ecd6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Eczar:wght@700&family=Mukta+Vaani:wght@400;700&family=Mukta:wght@400;700&family=Rasa:wght@700&display=swap">
 <style>
+/* "only light" stops phones in dark mode from repainting the white cards and gold buttons. */
 /* A green card table with a wooden rim, cream paper and gold. */
-:root{color-scheme:dark;--deep:#073b2a;--mid:#0a4a35;--madder:#b3301b;--cream:#fff6e0;--gold:#ffc83d;--ink:#1c1a26;--soft:#c9ecd9;--line:#ffffff2e;--hit:#ffd666}
-.box,dialog{color-scheme:light;--deep:#fff;--mid:#f1e2bd;--soft:#6b5b3d;--line:#e2cf9f;--hit:#0b7a47}
+:root{color-scheme:only light;--deep:#073b2a;--mid:#0a4a35;--madder:#b3301b;--cream:#fff6e0;--gold:#ffc83d;--ink:#1c1a26;--soft:#c9ecd9;--line:#ffffff2e;--hit:#ffd666}
+.box,dialog{--deep:#fff;--mid:#f1e2bd;--soft:#6b5b3d;--line:#e2cf9f;--hit:#0b7a47}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{height:100%}
@@ -47,7 +49,7 @@ details ul{margin:0 0 8px;padding-inline-start:20px;display:grid;gap:6px}
 
 .people{list-style:none;margin:0;padding:4px 8px 4px 16px;display:grid;gap:2px}
 .people li{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}.people li:last-child{border:0}
-.people b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.people input{flex:1;min-height:42px}.people b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .code-big{color:var(--gold);font:700 40px/1.1 Rasa,serif;letter-spacing:.14em;text-align:center}
 .set{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}.set select{width:auto;min-height:46px}.set p,.set .long{grid-column:1/-1}.set .long select{width:100%}
 
@@ -99,9 +101,9 @@ dialog{border:0;border-radius:16px;background:var(--cream);color:var(--ink);widt
 <main id="app"></main>
 <dialog id="dlg"></dialog>
 <script src="peerjs-1.5.5.min.js"></script>
-<script src="rules.js?v=2"></script>
-<script src="text.js?v=2"></script>
-<script src="online.js?v=2"></script>
-<script src="screen.js?v=2"></script>
+<script src="rules.js?v=3"></script>
+<script src="text.js?v=3"></script>
+<script src="online.js?v=3"></script>
+<script src="screen.js?v=3"></script>
 </body>
 </html>
