@@ -1,5 +1,5 @@
 // The look. Every surface (background, table, cards, buttons, panels) is painted on one canvas behind the page, and the page itself holds only the words.
-// Reason: some phone browsers, Samsung Internet for one, repaint a page's colours, gradients and pictures in dark mode, whatever the page asks for. They leave a canvas alone.
+// Reason: some phone browsers, Samsung Internet for one, repaint a page's colours, gradients and pictures in dark mode, whatever the page asks for. They leave shapes drawn on a canvas alone.
 // They also turn dark words light. So words on the page are always light, and dark words on a light surface (class "ink") are painted on the canvas too.
 const LOOKS = {
   dusk:  { bg: ['#344a5a', '#1f2e3a'], panel: '#3b5263', field: '#22323e', edge: '#7f9bae', btn: '#4d687b', felt: ['#5fb0a4', '#33786f'], wood: ['#c08a56', '#7d5330'], go: ['#e0702f', '#bf5218'] },
@@ -7,7 +7,7 @@ const LOOKS = {
   cocoa: { bg: ['#54443a', '#30261f'], panel: '#624f43', field: '#382c24', edge: '#b59a85', btn: '#77614f', felt: ['#7fae7a', '#4b7a4d'], wood: ['#cf9d62', '#84592f'], go: ['#d2662c', '#ad4b17'] },
   ocean: { bg: ['#1f4f63', '#10303f'], panel: '#28606f', field: '#123543', edge: '#74aebc', btn: '#377687', felt: ['#5b9fd0', '#2f6a99'], wood: ['#d9b27a', '#8f6a3b'], go: ['#d9692b', '#b64d15'] },
 };
-const PAPER = ['#fffdf7', '#f3ead9'], DARK = '#262f38', RING = '#ffc65c', RED = '#b8433a';
+const PAPER = ['#ffffff', '#f3eee4'], DARK = '#262f38', RING = '#ffc65c', RED = '#b8433a';
 const WHO = ['#b0532f', '#2b7590', '#6d5fa8', '#3f7c45', '#a24a72', '#8a6a1d', '#436bab', '#22796c', '#8c4e97', '#66645f'];
 let look = kept(localStorage, 'kachufulLook'); if (!Object.hasOwn(LOOKS, look)) look = 'dusk';
 const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], INK = ['#2b3440', '#c0453b'];
@@ -16,27 +16,30 @@ const SUITS = [ // drawn in a 24 x 24 square
   'M12 1.500c2 4 4.500 7.500 7.500 10.500-3 3-5.500 6.500-7.500 10.500-2-4-4.500-7.500-7.500-10.500 3-3 5.500-6.500 7.500-10.500Z',
   'M12 2a4.700 4.700 0 0 0-3.900 7.300A4.700 4.700 0 1 0 11 16.900C10.900 19.400 10 21 8.500 22h7c-1.500-1-2.400-2.600-2.500-5.100a4.700 4.700 0 1 0 2.900-7.600A4.700 4.700 0 0 0 12 2Z',
   'M12 22C9.500 17.500 2.500 13.500 2.500 8A5 5 0 0 1 12 5.800 5 5 0 0 1 21.500 8c0 5.500-7 9.500-9.500 14Z'];
-const HEADS = { // jack: a turban with a feather, queen: a tiara, king: a crown. Drawn in a 48 x 34 square
-  J: '<path d="M7 30c-3-10 5-18 17-18s20 8 17 18Z"/><path d="M8 25c10-1 20-5 27-12M12 30c11-1 21-5 28-11" fill="none" stroke="#fff" stroke-width="2"/><path d="M27 13c-2-7 2-12 8-13 1 6-2 11-8 13Z"/>',
-  Q: '<path d="M4 30c0-6 2-11 4-15l8 8 8-17 8 17 8-8c2 4 4 9 4 15Z"/><circle cx="24" cy="4" r="3"/><circle cx="7" cy="12" r="2.500"/><circle cx="41" cy="12" r="2.500"/><circle cx="24" cy="23" r="3" fill="#fff"/>',
-  K: '<path d="M5 30 2 9l11 8L24 3l11 14 11-8-3 21Z"/><path d="M6 25h36" stroke="#fff" stroke-width="2"/><circle cx="24" cy="18" r="2.500" fill="#fff"/>' };
-const suitAt = (s, x, y, size, more = '') => `<path transform="translate(${x} ${y}) scale(${size / 24})" d="${SUITS[s]}" ${more}/>`;
-function cardDrawing(c, small) { // small: on the table, with a bigger corner
-  const s = suitOf(c), r = RANKS[rankOf(c)], ink = INK[s % 2], big = small ? 62 : 46, ten = r === '10';
-  let art;
-  if (small) art = suitAt(s, 52, 108, 72);
-  else if (HEADS[r]) art = `<rect x="52" y="74" width="70" height="112" rx="10" fill="${s % 2 ? '#fbe6dc' : '#e3e9f0'}"/><rect x="57" y="79" width="60" height="102" rx="7" fill="none" stroke="${ink}" stroke-opacity=".35" stroke-width="1.500"/><g transform="translate(63 88)" fill="${s % 2 ? '#d9983a' : '#b98b35'}">${HEADS[r]}</g>` + suitAt(s, 65, 128, 44);
-  else if (r === 'A') art = `<circle cx="84" cy="132" r="40" fill="none" stroke="${ink}" stroke-opacity=".3" stroke-width="2"/><circle cx="84" cy="132" r="45" fill="none" stroke="${ink}" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>` + suitAt(s, 56, 104, 56);
-  else art = suitAt(s, 54, 116, 64);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 196" fill="${ink}"><defs><linearGradient id="p" x2="0" y2="1"><stop stop-color="#fffefb"/><stop offset="1" stop-color="#f4eee2"/></linearGradient></defs><rect x="1" y="1" width="130" height="194" rx="${small ? 18 : 15}" fill="url(#p)" stroke="#cfc5b2" stroke-width="2"/>`
-    + `<text x="${small ? 12 : 10}" y="${small ? 62 : 48}" font-family="Georgia,'Noto Serif',serif" font-weight="700" font-size="${big}"${ten ? ` textLength="${small ? 64 : 46}" lengthAdjust="spacingAndGlyphs"` : ''}>${r}</text>` + (small ? '' : suitAt(s, 12, 56, 30)) + art + '</svg>';
-}
-
-const suitDrawing = s => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x=".5" y=".5" width="39" height="39" rx="10" fill="#fffdf8" stroke="#cfc5b2"/>${suitAt(s, 7, 7, 26, `fill="${INK[s % 2]}"`)}</svg>`;
-const pictures = new Map(); // drawn once, when first needed
-function picture(key, drawing) {
-  if (!pictures.has(key)) { const im = new Image(); pictures.set(key, im); im.onload = paint; im.src = 'data:image/svg+xml,' + encodeURIComponent(drawing()); }
-  const im = pictures.get(key); return im.complete && im.naturalWidth ? im : null;
+const HEADS = { // jack: a turban with a feather, queen: a tiara, king: a crown. Drawn in a 48 x 34 square: gold shapes, white lines, white dots
+  J: { gold: 'M7 30c-3-10 5-18 17-18s20 8 17 18ZM27 13c-2-7 2-12 8-13 1 6-2 11-8 13Z', line: 'M8 25c10-1 20-5 27-12M12 30c11-1 21-5 28-11', dots: [] },
+  Q: { gold: 'M4 30c0-6 2-11 4-15l8 8 8-17 8 17 8-8c2 4 4 9 4 15ZM21 4a3 3 0 1 0 6 0a3 3 0 1 0-6 0ZM4.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0ZM38.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0Z', line: '', dots: [24, 23, 3] },
+  K: { gold: 'M5 30 2 9l11 8L24 3l11 14 11-8-3 21Z', line: 'M6 25h36', dots: [24, 18, 2.5] } };
+const shapes = new Map(), path = d => shapes.get(d) || shapes.set(d, new Path2D(d)).get(d);
+function suitAt(g, s, x, y, size) { g.save(); g.translate(x, y); g.scale(size / 24, size / 24); g.fillStyle = INK[s % 2]; g.fill(path(SUITS[s])); g.restore(); }
+// The marks on a card, drawn straight on the canvas in a 132 x 196 space. An SVG picture here could be darkened by a phone's dark mode before it reaches the canvas.
+function cardMarks(g, c, small) { // small: on the table, with a bigger corner
+  const s = suitOf(c), r = RANKS[rankOf(c)], red = s % 2, faint = g.globalAlpha;
+  g.fillStyle = INK[red]; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `700 ${small ? 62 : 46}px Georgia,'Noto Serif',serif`;
+  const wide = small ? 64 : 46, squeeze = r === '10' ? wide / g.measureText(r).width : 1;
+  g.save(); g.translate(small ? 12 : 10, small ? 62 : 48); g.scale(squeeze, 1); g.fillText(r, 0, 0); g.restore();
+  if (small) return suitAt(g, s, 52, 108, 72);
+  suitAt(g, s, 12, 56, 30);
+  if (HEADS[r]) {
+    const H = HEADS[r];
+    g.fillStyle = red ? '#fbe6dc' : '#e3e9f0'; shape(g, 52, 74, 70, 112, 10); g.fill();
+    g.globalAlpha = faint * .35; g.strokeStyle = INK[red]; g.lineWidth = 1.5; shape(g, 57, 79, 60, 102, 7); g.stroke(); g.globalAlpha = faint;
+    g.save(); g.translate(63, 88); g.fillStyle = red ? '#d9983a' : '#b98b35'; g.fill(path(H.gold)); g.strokeStyle = g.fillStyle = '#ffffff'; g.lineWidth = 2; g.stroke(path(H.line));
+    if (H.dots.length) { g.beginPath(); g.arc(...H.dots, 0, 7); g.fill(); } g.restore(); suitAt(g, s, 65, 128, 44);
+  } else if (r === 'A') {
+    g.save(); g.globalAlpha = faint * .3; g.strokeStyle = INK[red]; g.lineWidth = 2; g.lineCap = 'round';
+    for (const [q, dash] of [[40, []], [45, [2, 7]]]) { g.setLineDash(dash); g.beginPath(); g.arc(84, 132, q, 0, 2 * Math.PI); g.stroke(); } g.restore(); suitAt(g, s, 56, 104, 56);
+  } else suitAt(g, s, 54, 116, 64);
 }
 
 // ---- the painter ----
@@ -57,13 +60,13 @@ function tableTop(g, b, e, L) {
   g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1.5; shape(g, b.x + W + 11, b.y + W + 11, b.w - 2 * W - 22, b.h - 2 * W - 22, r - W - 11); g.stroke();
 }
 function playingCard(g, b, e) {
-  const c = Number(e.dataset.c), small = !!e.dataset.small, im = picture(c + (small ? 's' : ''), () => cardDrawing(c, small)), r = b.w * (small ? .136 : .114);
+  const c = Number(e.dataset.c), small = !!e.dataset.small, r = b.w * (small ? .136 : .114);
   let dx = 0, dy = 0, turn = Number(e.dataset.turn || 0);
   if (small && c === landing.card) { const k = (1 - Math.min(1, (performance.now() - landing.at) / 280)) ** 3; dx = (e.dataset.x - .5) * 90 * k; dy = (e.dataset.y - .5) * 150 * k; turn += 14 * k; }
   g.save(); g.translate(b.x + b.w / 2 + dx, b.y + b.h / 2 + dy); g.rotate(turn * Math.PI / 180); const q = { x: -b.w / 2, y: -b.h / 2, w: b.w, h: b.h };
   shade(g, true, 7, 2); g.fillStyle = PAPER[0]; shape(g, q.x, q.y, q.w, q.h, r); g.fill(); shade(g, false);
-  if (im) g.drawImage(im, q.x, q.y, q.w, q.h);
-  if (e.classList.contains('no')) { g.fillStyle = 'rgba(30,38,46,.5)'; shape(g, q.x, q.y, q.w, q.h, r); g.fill(); }
+  g.strokeStyle = '#c3c8cd'; g.lineWidth = 1; shape(g, q.x + .5, q.y + .5, q.w - 1, q.h - 1, r); g.stroke();
+  g.save(); g.translate(q.x, q.y); g.scale(q.w / 132, q.h / 196); if (e.classList.contains('no')) g.globalAlpha *= .42; cardMarks(g, c, small); g.restore(); // a card that cannot be played now stays white, with pale marks
   if (e.classList.contains('best') || e.classList.contains('sel')) ring(g, q, r);
   g.restore();
 }
@@ -89,7 +92,7 @@ function ink(g, b, e) { // dark words, in the same font and place as the hidden 
 }
 const PAINTERS = [ // the first one that fits an element is used
   ['.ink', ink], ['.card', playingCard], ['.seat', seat], ['.felt,.fan', tableTop],
-  ['.suit', (g, b, e) => { const s = Number(e.dataset.s), im = picture('suit' + s, () => suitDrawing(s)); if (im) g.drawImage(im, b.x, b.y, b.w, b.h); }],
+  ['.suit', (g, b, e) => { slab(g, b, PAPER[0], 10); suitAt(g, Number(e.dataset.s), b.x + b.w * .175, b.y + b.h * .175, b.w * .65); }],
   ['.face', (g, b, e) => slab(g, b, WHO[e.dataset.who % 10], 99, '#ffffff', 2)],
   ['.looks button', swatch], ['.nums button', chip],
   ['.go.two', (g, b) => slab(g, b, PAPER, 17)], ['.red,.warn', (g, b) => slab(g, b, RED, 14)],
