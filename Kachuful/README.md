@@ -6,7 +6,7 @@ A card game for 2 to 10 players, each on their own phone, in Gujarati, Hindi and
 
 - `rules.js`: cards, bids, points and the computer player. Change the scoring in `pointsFor`.
 - `online.js`: rooms. Phones connect directly to the room maker's phone with PeerJS.
-- `look.js`: the four colour looks and the drawn cards.
+- `look.js`: the four colour looks. It paints every surface on a canvas, because some phone browsers repaint page colours in dark mode.
 - `screen.js` and `text.js`: what is shown, and every word in the three languages.
 - `index.html`: the page and its styles. After changing a `.js` file, raise the `?v=` number of all five scripts here, or phones may mix old and new files for 10 minutes.
 - `peerjs-1.5.5.min.js`: PeerJS (MIT licence in `peerjs-LICENSE.txt`).

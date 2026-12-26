@@ -1,7 +1,7 @@
 // Everything on the screen. It is drawn again from scratch after each change.
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
 let lang = T[kept(localStorage, 'kachufulLang')] ? kept(localStorage, 'kachufulLang') : 'gu', sound = kept(localStorage, 'kachufulSound') !== 0;
-let page = 'home', note = '', busy = false, picked = -1, sent = false, hint = '', sureId = -1, copied = false, audio = null, landed = -1;
+let page = 'home', note = '', busy = false, picked = -1, sent = false, hint = '', sureId = -1, copied = false, audio = null;
 const fields = { name: '', code: '' }; // what has been typed, kept while the page is drawn again
 const invited = ((/^#r=([A-Za-z]{6})$/.exec(location.hash) || [])[1] || '').toUpperCase();
 
@@ -11,15 +11,15 @@ function h(tag, props, ...kids) {
   for (const [k, v] of Object.entries(props || {})) if (k.startsWith('on')) e[k] = v; else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v);
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 }
-const suitEl = s => h('span', { class: 'suit', style: 'background-image:' + suitPicture(s) }), cardName = c => T[lang].suits[suitOf(c)] + ' ' + RANKS[rankOf(c)];
-const cardEl = (c, props = {}, small) => h(props.onclick ? 'button' : 'div', { 'aria-label': cardName(c), role: props.onclick ? null : 'img', ...props, class: 'card ' + (props.class || ''), style: 'background-image:' + cardPicture(c, small) + ';' + (props.style || '') });
-const face = (name, i) => h('span', { class: 'face p' + i % 10, 'aria-hidden': 'true' }, name.startsWith(BOT) ? '🤖' : [...new Intl.Segmenter().segment(name)][0].segment.toUpperCase()); // the first letter; an Indic letter keeps its vowel sign
-const btn = (label, onclick, cls, more) => h('button', { class: cls, onclick, type: 'button', ...more }, label);
+const suitEl = s => h('span', { class: 'suit', 'data-s': s }), cardName = c => T[lang].suits[suitOf(c)] + ' ' + RANKS[rankOf(c)];
+const cardEl = (c, props = {}) => h(props.onclick ? 'button' : 'div', { 'aria-label': cardName(c), role: props.onclick ? null : 'img', 'data-c': c, ...props, class: 'card ' + (props.class || '') });
+const face = (name, i) => h('span', { class: 'face', 'data-who': i, 'aria-hidden': 'true' }, name.startsWith(BOT) ? '🤖' : [...new Intl.Segmenter().segment(name)][0].segment.toUpperCase()); // the first letter; an Indic letter keeps its vowel sign
+const btn = (label, onclick, cls, more) => h('button', { class: cls, onclick, type: 'button', ...more }, / two|^chip/.test(cls) ? h('span', { class: 'ink' }, label) : label); // dark words on a light button
 
 function goHome(why = '', to = 'home') { page = invited ? 'join' : to; note = why; busy = false; if (dlg.open) dlg.close(); draw(); }
 function setLang(l) { lang = l; keep(localStorage, 'kachufulLang', l); document.documentElement.lang = l; draw(); }
 const langs = () => h('div', { class: 'langs' }, [['gu', 'ગુ'], ['hi', 'हि'], ['en', 'En']].map(([l, s]) => btn(s, () => setLang(l), '', { 'aria-pressed': String(l === lang), 'aria-label': { gu: 'ગુજરાતી', hi: 'हिन्दी', en: 'English' }[l] })));
-const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), LOOKS.map((l, i) => btn('', () => { wear(l); keep(localStorage, 'kachufulLook', l); draw(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
+const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(localStorage, 'kachufulLook', l); draw(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
 const howTo = () => h('details', { class: 'box' }, h('summary', null, t('how')), h('ul', null, T[lang].rules.map(r => h('li', null, r))));
 const field = (key, props) => h('label', null, t(key), h('input', { value: fields[key], autocomplete: 'off', oninput: e => fields[key] = e.target.value, onkeydown: e => { if (e.key === 'Enter') app.querySelector('.go')?.click(); }, ...props }));
 
@@ -27,7 +27,7 @@ const field = (key, props) => h('label', null, t(key), h('input', { value: field
 function home() {
   const saved = savedRoom();
   return [h('div', { class: 'top' }, langs()), h('div', { class: 'fill' },
-    h('div', { class: 'fan' }, [12, 25, 38, 51].map(c => cardEl(c))),
+    h('div', { class: 'fan' }, [12, 25, 38, 51].map((c, i) => cardEl(c, { 'data-turn': [-15, -5, 5, 15][i] }))),
     h('div', null, h('h1', null, t('title')), h('p', { class: 'mid' }, t('tag'))),
     h('div', { class: 'stack' }, saved && btn(t('resume'), () => { busy = true; page = 'make'; note = 'making'; wakeSound(); createRoom('', saved); draw(); }, 'go red'),
       btn(t('make'), () => { page = 'make'; note = ''; draw(); }, 'go'), btn(t('join'), () => { page = 'join'; note = ''; draw(); }, 'go two'), h('p', { class: 'err', role: 'status' }, note && t(note))), looks()), howTo()];
@@ -72,7 +72,7 @@ async function invite() {
   try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text + ' ' + url); copied = true; } catch { copied = url; } draw();
 }
-function leaveBtn() { const b = btn(t('leave'), () => { if (b.dataset.sure) { leave(); goHome(); } else { b.dataset.sure = 1; b.textContent = t('leaveSure'); b.className = 'red'; } }); return b; }
+function leaveBtn() { const b = btn(t('leave'), () => { if (b.dataset.sure) { leave(); goHome(); } else { b.dataset.sure = 1; b.textContent = t('leaveSure'); b.className = 'red'; paint(); } }); return b; }
 
 // ---- the table ----
 const nameAt = s => view.names[s], nameYou = s => nameAt(s) + (s === view.me ? ' (' + t('you') + ')' : '');
@@ -86,15 +86,15 @@ function table() {
   const v = view, N = v.names.length, said = v.bids.filter(b => b >= 0), me = Math.max(0, v.me), top = Math.max(...v.pts), cards = [], seats = [];
   places(N).forEach(([x, y], i) => {
     const s = (me + i) % N, c = v.trick.find(q => q[0] === s), turn = (v.ph === 'bid' || v.ph === 'play') && v.turn === s, at = `--x:${x};--y:${y}`;
-    if (c) cards.push(cardEl(c[1], { style: at + ';z-index:' + Math.round(y * 9), class: (v.win === s ? 'best' : '') + (landed === c[1] ? ' new' : '') }, true));
-    seats.push(h('div', { class: `seat p${s}` + (turn ? ' turn' : '') + (v.win === s ? ' win' : '') + (v.off[s] ? ' off' : ''), style: at },
+    if (c) cards.push(cardEl(c[1], { style: at, 'data-small': 1, 'data-x': x, 'data-y': y, class: v.win === s ? 'best' : '' }));
+    seats.push(h('div', { 'data-who': s, class: 'seat' + (turn ? ' turn' : '') + (v.win === s ? ' win' : '') + (v.off[s] ? ' off' : ''), style: at },
       h('span', { class: 'nm' }, nameAt(s)),
-      h('span', { class: 'bid', 'aria-label': t('made') }, v.off[s] ? t('away') : v.bids[s] < 0 ? (s === v.dealer ? t('dealer') : '…') : v.won[s] + ' / ' + v.bids[s]),
-      h('span', { class: 'pts' }, (top && v.pts[s] === top ? '👑 ' : '') + t('points', v.pts[s]))));
+      h('span', { class: 'bid ink', 'aria-label': t('made') }, v.off[s] ? t('away') : v.bids[s] < 0 ? (s === v.dealer ? t('dealer') : '…') : v.won[s] + ' / ' + v.bids[s]),
+      h('span', { class: 'pts ink' }, (top && v.pts[s] === top ? '👑 ' : '') + t('points', v.pts[s]))));
   });
   return [h('div', { class: 'bar' }, h('div', { class: 'trump' }, suitEl(v.trump), h('div', null, h('small', null, t('trump')), h('b', null, T[lang].suits[v.trump]))),
     h('div', { class: 'info' }, h('b', null, t('cards', v.n)), h('span', { class: 'soft' }, t('round', v.r + 1, v.tot))), btn(t('scores'), openScores, 'gold')),
-    trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), h('div', { class: 'stage' }, h('div', { class: 'felt' }), cards, seats),
+    trouble && h('p', { class: 'warn', role: 'status' }, t(trouble)), h('div', { class: 'stage' }, h('div', { class: 'felt' }), cards.sort((a, b) => a.dataset.y - b.dataset.y), seats),
     h('p', { class: 'mid soft key' }, t('made') + (said.length === N ? ' · ' + t('total', sum(said), v.n) : '')), say(v), v.hand.length ? hand(v) : v.me < 0 ? h('p', { class: 'mid' }, t('watching')) : h('div', { class: 'hand' })];
 }
 function say(v) {
@@ -102,7 +102,7 @@ function say(v) {
   if (v.ph === 'trick') box.append(h('b', null, v.win === v.me ? t('tookMe') : t('took', v.names[v.win])));
   else if (v.ph === 'bid' && mine) {
     if (v.ban >= 0) box.append(h('span', { class: 'soft' }, t('ban', v.ban, v.n)));
-    box.append(h('b', null, t('bidQ')), h('div', { class: 'nums' }, [...Array(v.n + 1).keys()].map(i => btn(String(i), () => { sent = true; send('bid', i); draw(); }, '', { disabled: sent || i === v.ban || !!trouble }))));
+    box.append(h('b', null, t('bidQ')), h('div', { class: 'nums' }, [...Array(v.n + 1).keys()].map(i => btn(String(i), () => { sent = true; send('bid', i); draw(); }, 'chip', { disabled: sent || i === v.ban || !!trouble }))));
   } else if (v.ph === 'play' && mine) box.append(h('b', null, hint || t('yourTurn')), btn(t('throw'), playPicked, 'go', { disabled: picked < 0 || sent || !!trouble }));
   else {
     box.append(h('b', null, t(v.ph === 'bid' ? 'bidding' : 'playing', v.names[v.turn])));
@@ -130,7 +130,7 @@ function ranking(v) { // old points + this round = new points
 }
 function allRounds(v) { // each cell is the points won in that round
   return h('div', { class: 'wide', tabindex: 0 }, h('table', null, h('tr', null, h('th', null, t('cards', '').replace(/[:\s]+$/, '').trim()), h('th'), v.names.map((_, s) => h('th', null, nameAt(s)))),
-    v.hist.map((r, i) => h('tr', null, h('td', null, r[0]), h('td', null, suitEl(i % 4)), r[3].map(p => h('td', { class: p ? 'hit' : 'miss' }, p)))),
+    v.hist.map((r, i) => h('tr', null, h('td', null, r[0]), h('td', { class: 'sym' + i % 2 }, '♠♦♣♥'[i % 4] + '\ufe0e'), r[3].map(p => h('td', { class: p ? 'hit' : 'miss' }, p)))),
     h('tr', { class: 'sum' }, h('td', { colspan: 2 }, t('sum')), v.pts.map(p => h('td', null, p)))));
 }
 function roundEnd() {
@@ -139,10 +139,10 @@ function roundEnd() {
     h('div', { class: 'box' }, ranking(v)), end && h('div', { class: 'box' }, allRounds(v)),
     isHost ? btn(t(end ? 'replay' : 'next'), end ? toLobby : nextRound, 'go') : h('p', { class: 'mid' }, end ? '' : t('soon'))), end && h('div', { class: 'top' }, leaveBtn())];
 }
-function openScores() { fillScores(); if (!dlg.open) dlg.showModal(); }
+function openScores() { if (!dlg.open) dlg.showModal(); fillScores(); }
 function fillScores() {
   const snd = btn(t('sound') + ': ' + t(sound ? 'on' : 'off'), () => { sound = !sound; keep(localStorage, 'kachufulSound', bit(sound)); fillScores(); });
-  dlg.replaceChildren(h('div', { class: 'stack' }, h('h2', null, t('scores')), ranking(view), view.hist.length ? allRounds(view) : '', btn(t('close'), () => dlg.close(), 'go'), h('div', { class: 'top' }, snd, leaveBtn()), langs(), looks(), howTo()));
+  dlg.replaceChildren(h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'stack' }, h('h2', null, t('scores')), ranking(view), view.hist.length ? allRounds(view) : '', btn(t('close'), () => dlg.close(), 'go'), h('div', { class: 'top' }, snd, leaveBtn()), langs(), looks(), howTo())); paint();
 }
 
 // ---- sound: a soft double tap when it is your turn ----
@@ -163,11 +163,12 @@ function draw(old) { // old: the view before this one, when a new one has just c
   if (phase === 'game' && view.ph === 'play' && view.turn === view.me && view.hand.length === 1) picked = view.hand[0];
   if (phase === 'game' && sound && arguments.length && key(old) !== key(view) && view.turn === view.me && ['bid', 'play'].includes(view.ph)) chime();
   if (phase !== 'menu') { busy = false; note = ''; } if (phase !== 'lobby') { copied = false; sureId = -1; }
-  landed = old && view && view.trick.length === old.trick.length + 1 ? view.trick[view.trick.length - 1][1] : -1; // the card that was just played slides in
+  if (old && view && view.trick.length === old.trick.length + 1 && !calm.matches) { landing.card = view.trick[view.trick.length - 1][1]; landing.at = performance.now(); }
   const parts = phase === 'game' ? (view.ph === 'score' || view.ph === 'end' ? roundEnd() : table()) : phase === 'lobby' ? lobby() : { home, make, join }[page]();
   const open = app.querySelector('details')?.open, y = scrollY; app.replaceChildren(...parts.filter(Boolean)); const d = app.querySelector('details'); if (d && open) d.open = true;
   if (at >= 0) { const f = app.querySelectorAll('input')[at]; f?.focus(); f?.setSelectionRange(caret, caret); } scrollTo(0, y);
   if (dlg.open) { if (phase === 'game') fillScores(); else dlg.close(); }
+  paint();
   stayAwake();
 }
 setInterval(() => { if (isHost && phase === 'game' && ['bid', 'play'].includes(view.ph) && view.turn !== view.me && !app.querySelector('.say button') && Date.now() - turnAt > 25000) draw(); }, 5000);
@@ -181,4 +182,6 @@ document.documentElement.lang = lang;
   else if (joined && /^[A-Z]{6}$/.test(joined.code) && (!invited || invited === joined.code)) { busy = true; page = 'join'; note = 'joining'; fields.name = clean(joined.name); fields.code = joined.code; joinRoom(fields.name, joined.code); }
   draw();
 }
-fixPictures().then(() => draw());
+wear(look); document.fonts.ready.then(paint); document.fonts.addEventListener('loadingdone', paint);
+const sizes = new ResizeObserver(paint); sizes.observe(app); sizes.observe(dlg); addEventListener('resize', paint);
+document.addEventListener('toggle', paint, true); // the rules were opened or closed
