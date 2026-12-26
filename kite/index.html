@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}td,th{padd
 <div id="home"><h1>🪁 પોળની ઉત્તરાયણ</h1><p>મિત્રો સાથે ઓનલાઇન પતંગ લડાવો</p>
 <button class="big" id="goMake">🏠 નવો રૂમ બનાવો<small>Create room</small></button>
 <button class="big blue" id="goJoin">🔑 મિત્રના રૂમમાં જોડાઓ<small>Join room</small></button>
-<button class="big plain" id="goSolo">📱 એકલા રમો<small>Play alone</small></button><p class="err" id="herr"></p></div>
+<button class="big plain" id="goSolo">🤖 કોમ્પ્યુટર સાથે રમો<small>Play with computer</small></button><p class="err" id="herr"></p></div>
 <div id="make" hidden><h1>🏠 નવો રૂમ</h1><input id="mn" placeholder="તમારું નામ" maxlength="14" autocomplete="off"><p>રૂમનો કોડ તમને જાતે મળશે.</p>
 <p class="err" id="merr"></p><button class="big" id="mk">રૂમ બનાવો<small>Create room</small></button><button class="back" data-back>← પાછા</button></div>
 <div id="join" hidden><h1>🔑 રૂમમાં જોડાઓ</h1><p id="jroom" hidden></p><input id="jn" placeholder="તમારું નામ" maxlength="14" autocomplete="off"><div id="jcode"><p>મિત્રે મોકલેલો ૬ અક્ષરનો કોડ</p><input id="jc" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="રૂમનો કોડ"></div>
@@ -44,14 +44,16 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}td,th{padd
 <div class="row" id="otm"><button data-v="2" class="on">૨ મિનિટ</button><button data-v="3">૩ મિનિટ</button><button data-v="5">૫ મિનિટ</button></div>
 <div class="row" id="obt"><button data-v="1" class="on">🤖 વધારાના પતંગ</button><button data-v="0">ફક્ત મિત્રો</button></div></div>
 <p id="wait"></p><button class="big" id="start">ચગાવો!<small>Start</small></button><button class="back" id="leave">રૂમ છોડો</button></div>
-<div id="setup" hidden><h1>📱 એકલા રમો</h1>
+<div id="setup" hidden><h1>🤖 કોમ્પ્યુટર સાથે રમો</h1>
 <input id="n0" placeholder="તમારું નામ" maxlength="14" autocomplete="off">
-<p style="margin:8px 0 2px"><b>મિત્રોનાં નામ</b> (૫ સુધી)</p>
-<input class="fr" placeholder="મિત્ર ૧" maxlength="14" autocomplete="off"><input class="fr" placeholder="મિત્ર ૨" maxlength="14" autocomplete="off"><input class="fr" placeholder="મિત્ર ૩" maxlength="14" autocomplete="off"><input class="fr" placeholder="મિત્ર ૪" maxlength="14" autocomplete="off"><input class="fr" placeholder="મિત્ર ૫" maxlength="14" autocomplete="off">
+<p style="margin:8px 0 0"><b>કેટલા કોમ્પ્યુટર?</b></p>
+<div class="row" id="cn"><button data-v="1">૧</button><button data-v="2" class="on">૨</button><button data-v="3">૩</button><button data-v="4">૪</button><button data-v="5">૫</button></div>
+<div class="row" id="lvl"><button data-v="0">સહેલું</button><button data-v="1" class="on">મધ્યમ</button><button data-v="2">અઘરું</button></div>
 <div class="row" id="md"><button data-v="0" class="on">☀️ સવાર</button><button data-v="1">🌙 રાત</button></div>
 <div class="row" id="tm"><button data-v="2" class="on">૨ મિનિટ</button><button data-v="3">૩ મિનિટ</button><button data-v="5">૫ મિનિટ</button></div>
 <p id="err" style="color:#c8321f;margin:4px 0"></p><button id="b">ચગાવો!</button>
-<details><summary style="margin-top:10px">કેવી રીતે રમવું?</summary><p>સ્ક્રીન દબાવો = ખેંચ<br>છોડો = પતંગ ગોળ ફરે<br><b>ઢીલ</b> બટન = પતંગ દૂર જાય<br>દોરી અડે ત્યારે ખેંચ કે ઢીલ ચાલુ રાખો</p></details><button class="back" data-back>← પાછા</button></div>
+<details><summary style="margin-top:10px">કોમ્પ્યુટરને નામ આપો</summary><input class="fr" placeholder="કોમ્પ્યુટર ૧" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૨" maxlength="14" autocomplete="off"><input class="fr" placeholder="કોમ્પ્યુટર ૩" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૪" maxlength="14" autocomplete="off" hidden><input class="fr" placeholder="કોમ્પ્યુટર ૫" maxlength="14" autocomplete="off" hidden></details>
+<details><summary style="margin-top:10px">કેવી રીતે રમવું?</summary><p>સ્ક્રીન દબાવો = ખેંચ<br>છોડો = પતંગ ગોળ ફરે<br><b>ઢીલ</b> બટન = પતંગ દૂર જાય<br>દોરી અડે ત્યારે ખેંચ અને ઢીલ વારાફરતી આપો. એક જ ચાલુ રાખો તો પકડ ઢીલી પડે</p></details><button class="back" data-back>← પાછા</button></div>
 <div id="board" hidden><h1 id="bt">⏱️ સમય પૂરો!</h1><table><thead><tr><th>ક્રમ</th><th>નામ</th><th>કાપ્યા</th><th>કપાયા</th></tr></thead><tbody id="rows"></tbody></table><p id="bw"></p><button id="again">ફરી રમો</button><br><button class="back" id="bh">મુખ્ય પાનું</button></div></div></div>
 <button id="sg"></button><button id="lv" hidden>✕ રૂમ છોડો</button>
 <script src="peerjs-1.5.5.min.js"></script>
@@ -61,6 +63,10 @@ const bg=document.createElement('canvas');let W,H,R,roof;
 const COLS=[['#e53935','#fdd835'],['#1e88e5','#fff'],['#43a047','#ff9800'],['#8e24aa','#f06292'],['#212121','#ffeb3b'],['#fb8c00','#3949ab']];
 let online=null; // set by online.js while an online round is running
 let players=[],pending=[],night=false,mins=2,left=0,duelCool=10,song=0,beat=0,beatT=0,sky2=[],fw=[],fwT=1;
+// Computer kites. on/idle: seconds of each pull or give, and the pause between. grip: strength in a string fight.
+// speed: how fast it chases. rest: seconds between attacks. gang: how many may attack the player at once.
+const LEVELS=[{on:1.8,idle:.6,grip:.62,speed:50,rest:10,gang:1},{on:1.3,idle:.25,grip:.8,speed:75,rest:6,gang:1},{on:.9,idle:.08,grip:.94,speed:105,rest:3,gang:2}];
+let level=1,rivals=2;
 let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const pick=a=>a[rnd()*a.length|0];
 function poly(g,col,...p){g.fillStyle=col;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
@@ -136,25 +142,26 @@ function nightSky(dt){while(sky2.length<14)sky2.push({x:Math.random()*W,y:H*(.1+
  fwT-=dt;if(fwT<0){fwT=1.2+Math.random()*2.5;const a=W*(.1+Math.random()*.8),b=H*(.1+Math.random()*.3),c=['#ff5252','#ffd740','#69f0ae','#40c4ff','#ff80ab'][Math.random()*5|0];for(let i=0;i<34;i++){const an=i*.185,v=30+Math.random()*60;fw.push({x:a,y:b,vx:Math.cos(an)*v,vy:Math.sin(an)*v,l:1.3,c})}tone(160,.3,'triangle',.12,40)}
  for(let i=fw.length-1;i>=0;i--){const p=fw[i];p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=30*dt;if(p.l<0){fw.splice(i,1);continue}x.globalAlpha=Math.min(1,p.l);rect(x,p.c,p.x,p.y,2.5,2.5);x.globalAlpha=1}}
 function label(s,a,b){x.font='bold 11px system-ui';x.textAlign='center';x.lineWidth=3;x.strokeStyle='#000a';x.strokeText(s,a,b);x.fillStyle='#fff';x.fillText(s,a,b)}
-function cutFoe(f){loose.push({...f,vx:wind*3,s:26/Math.pow(f.z,.55)});foes.splice(foes.indexOf(f),1);players[f.p].lost++;pending.push({p:f.p,t:6})}
+function cutFoe(f){loose.push({...f,vx:wind*3,s:26/Math.pow(f.z,.55)});foes.splice(foes.indexOf(f),1);players[f.p].lost++;pending.push({p:f.p,t:3})}
 function duels(dt){duelCool-=dt;for(let i=0;i<foes.length;i++)for(let j=i+1;j<foes.length;j++){const a=foes[i],b=foes[j];if(a.up<1||b.up<1)continue;
    const p=touch(sagPts(a.home,a,24/a.z),sagPts(b.home,b,24/b.z));if(!p)continue;a.duel=(a.duel||0)+dt;
    for(let k=0;k<3;k++)rect(x,'#ffd54f',p.x+Math.random()*10-5,p.y+Math.random()*10-5,2,2);
    if(a.duel>3&&duelCool<0){const w=Math.random()<.5?a:b,l=w===a?b:a;players[w.p].cut++;a.duel=b.duel=0;duelCool=9+Math.random()*7;say(players[w.p].n+' એ '+players[l.p].n+' નો કાપ્યો!');cutFoe(l);return}}}
 function endGame(){run=false;hold=dheel=false;const rank=[...players].sort((a,b)=>b.cut-a.cut||a.lost-b.lost);
  const tb=$('rows');tb.textContent='';rank.forEach((p,i)=>{const tr=tb.insertRow();[i===0?'🏆':gu(i+1),p.n,gu(p.cut),gu(p.lost)].forEach(v=>tr.insertCell().textContent=v);if(p===players[0])tr.style.background='#ffe08a'});
- $('setup').hidden=true;$('board').hidden=false;$('m').style.display='flex';$('dh').style.display='none';$('sg').style.display='none';dhol();pipudi()}
+ $('bw').textContent=rank[0]===players[0]?'🎉 તમે જીત્યા!':rank[0].n+' જીત્યું!';$('setup').hidden=true;$('board').hidden=false;$('m').style.display='flex';$('dh').style.display='none';$('sg').style.display='none';dhol();pipudi()}
 let me,foes=[],loose=[],reel=100,run=false,hold=false,dheel=false,msg='',msgT=0,safe=0,spawn=0,T=0,wind=12,horn=5;
 const hand=()=>({x:W*.5,y:H-70});
-const fresh=()=>({x:W*.5,y:H-120,a:0,z:1,up:0});
+const fresh=()=>({x:W*.5,y:H-120,a:0,z:1,up:0,mode:0,tired:[0,0,0]});
 function reset(){me=fresh();foes=[];loose=[];pending=[];fw=[];reel=100;safe=3;msgT=0;duelCool=10;left=mins*60;players.forEach(p=>p.cut=p.lost=0);
  const Z=[3,8,14,5,18];for(let p=1;p<players.length;p++){addFoe(Z[p-1],p);foes[foes.length-1].up=1}run=true}
 function choose(id,fn){$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(q=>q.classList.toggle('on',q===b));fn(+b.dataset.v)}}
-choose('md',v=>{night=!!v;size()});choose('tm',v=>mins=v);
+choose('md',v=>{night=!!v;size()});choose('tm',v=>mins=v);choose('lvl',v=>level=v);
+choose('cn',v=>{rivals=v;document.querySelectorAll('.fr').forEach((q,i)=>q.hidden=i>=v)});
 const songLabel=()=>$('sg').textContent='🎵 '+SONGS[song].n;
 $('sg').onclick=()=>{song=(song+1)%SONGS.length;beat=0;beatT=0;songLabel()};
-$('b').onclick=()=>{const me0=$('n0').value.trim(),fr=[...document.querySelectorAll('.fr')].map(i=>i.value.trim()).filter(Boolean);
- if(!me0||!fr.length){$('err').textContent='તમારું નામ અને ઓછામાં ઓછું એક મિત્રનું નામ લખો';return}
+$('b').onclick=()=>{const me0=$('n0').value.trim(),fr=[...document.querySelectorAll('.fr')].slice(0,rivals).map((q,i)=>'🤖 '+(q.value.trim()||'કોમ્પ્યુટર'+(rivals>1?' '+gu(i+1):'')));
+ if(!me0){$('err').textContent='પહેલા તમારું નામ લખો';return}
  $('err').textContent='';players=[me0,...fr].map(n=>({n,cut:0,lost:0}));document.activeElement.blur();
  try{A=A||new(window.AudioContext||window.webkitAudioContext)();A.resume()}catch(e){}size();reset();$('m').style.display='none';$('dh').style.display='block';$('sg').style.display='block';songLabel();pipudi()};
 function press(el,fn){el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}fn(true)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,()=>fn(false)))}
@@ -171,7 +178,24 @@ function kite(k,cols,s){x.save();x.translate(k.x,k.y);x.rotate(k.a);
 function addFoe(z,p){const side=Math.random()<.5?-1:1,y=H*(.1+Math.random()*.3);z=z||(Math.random()<.2?1.5+Math.random()*2:5+Math.random()*14);
  let px=0,gap=-1;for(let k=0;k<8;k++){const q=W*(.08+Math.random()*.84),g=Math.min(W,...foes.map(f=>Math.abs(f.x-q)));if(g>gap){gap=g;px=q}}
  foes.push({x:px,y,base:y,z,up:0,vx:-side*(5+Math.random()*7)/Math.sqrt(z),ph:Math.random()*7,a:0,cols:COLS[1+(p-1)%5],
- home:{x:Math.max(0,Math.min(W,px+side*W*(.08+Math.random()*.2))),y:H*(.55+.31/z)},m:.5,str:.52+Math.random()*.2,p,who:players[p].n})}
+ home:{x:Math.max(0,Math.min(W,px+side*W*(.08+Math.random()*.2))),y:H*(.55+.31/z)},m:.5,wx:px,mode:0,tired:[0,0,0],swap:0,last:1,war:0,rest:1+Math.random()*LEVELS[level].rest,p,who:players[p].n})}
+// Pulling and giving line each tire within about 3 seconds, so taking turns wins. Same rule as online rooms.
+const grip=k=>k.mode?1.15-.7*k.tired[k.mode]:.2;
+function tire(k,dt){for(const m of [1,2])k.tired[m]=Math.max(0,Math.min(1,k.tired[m]+(k.mode===m?dt/3:-dt/2)))}
+function flyFoe(f,dt,fighting){const L=LEVELS[level],h=hand(),ready=me.up>=1&&safe<=0;
+ f.ph+=dt*.45;f.wx+=f.vx*dt;if(f.wx<30&&f.vx<0||f.wx>W-30&&f.vx>0)f.vx*=-1;
+ if(f.up<1){f.up=Math.min(1,f.up+dt/9);const u=f.up*f.up*(3-2*f.up);f.x=f.wx;f.y=f.home.y+(f.base-f.home.y)*u;f.a=Math.sin(f.ph*2)*.35;return}
+ if(f.war>0){f.war-=dt;if(!ready||f.war<=0&&!fighting){f.war=0;f.rest=L.rest*(.7+Math.random()*.6);f.wx=f.x}else if(f.war<=0)f.war=.5}
+ else{f.rest-=dt;if(ready&&(f.rest<=0||fighting)&&(fighting||foes.filter(q=>q.war>0).length<L.gang))f.war=14}
+ let gx=f.wx,gy=f.base+Math.sin(f.ph*1.4)*16/f.z,v=30;
+ if(f.war>0){const lx=h.x+(me.x-h.x)*.85,ly=h.y+(me.y-h.y)*.85; // cross the player's string just below the kite
+  gx=lx+(f.home.x<lx?1:-1)*W*.13;gy=Math.min(ly,f.home.y-30)-12;v=L.speed;
+  f.z=Math.max(1.5,Math.min(24,f.z+Math.max(-3,Math.min(3,(me.z+.5-f.z)*.8))*dt))}
+ gx=Math.max(20,Math.min(W-20,gx));gy=Math.max(60,gy);
+ const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy),go=Math.min(d,v*(f.mode===1?1.3:1)/Math.pow(f.z,.35)*dt);if(d>0){f.x+=dx/d*go;f.y+=dy/d*go}
+ const lean=d>12?Math.max(-1.1,Math.min(1.1,dx/60)):0;f.a+=(lean+Math.sin(f.ph*2)*.3-f.a)*Math.min(1,dt*3);
+ if(!fighting)f.mode=0;else if((f.swap-=dt)<=0){if(f.mode){f.last=f.mode;f.mode=0;f.swap=L.idle*(.6+Math.random()*.8)}else{f.mode=3-f.last;f.swap=L.on*(.7+Math.random()*.6)}}
+ tire(f,dt)}
 const gu=n=>String(n).replace(/\d/g,d=>'૦૧૨૩૪૫૬૭૮૯'[d]);
 const LV=()=>[H*.672,H*.77,H-106],SZ=[.75,1,1.35],SHIRT=['#c2185b','#1565c0','#2e7d32','#ef6c00','#f5f5f5','#6a1b9a','#d32f2f','#00838f','#222'];
 const crowd=Array.from({length:30},(_,i)=>({l:i%3,u:(i/30+Math.random()*.04),home:0,x:null,col:SHIRT[i%9],ph:Math.random()*7,pole:i%3!==2&&i%2===0,got:null,gt:0,run:false}));
@@ -212,14 +236,13 @@ function frame(now){const dt=Math.min(.05,(now-T)/1000||0);T=now;const t=now/100
   else{me.a+=2.1*dt;me.y+=14/me.z*dt;me.x+=wind*dt/me.z}
   me.x=Math.max(14,Math.min(W-14,me.x));me.y=Math.max(55,Math.min(H*.7,me.y))}
   const h=hand(),mine=sagPts(h,me,hold?4:d?60:30);string(mine,'#fff');if(night&&me.up>=1)tukkal(mine);
-  duels(dt);
-  for(let i=foes.length-1;i>=0;i--){const f=foes[i];f.up=Math.min(1,f.up+dt/9);const u=f.up*f.up*(3-2*f.up);f.x+=f.vx*dt;f.ph+=dt*.45;f.y=f.home.y+(f.base-f.home.y)*u+Math.sin(f.ph*1.4)*16/f.z*u;f.a=Math.sin(f.ph*2)*.35+f.vx*.004;
-   if(f.x<30&&f.vx<0||f.x>W-30&&f.vx>0)f.vx*=-1;
-   const its=sagPts(f.home,f,24/f.z);string(its,night?'#dfe6ff66':f.z>2?'#2b2b2b88':'#2b2b2bcc');if(night&&f.up>=1)tukkal(its);let p=safe<=0&&f.up>=1&&touch(mine,its);
+  me.mode=me.up<1?0:d?2:hold?1:0;tire(me,dt);duels(dt);
+  for(let i=foes.length-1;i>=0;i--){const f=foes[i];flyFoe(f,dt,f.pech);f.pech=false;
+   const its=sagPts(f.home,f,f.mode===1?4:f.mode===2?50:24/f.z);string(its,night?'#dfe6ff66':f.z>2?'#2b2b2b88':'#2b2b2bcc');if(night&&f.up>=1)tukkal(its);let p=safe<=0&&f.up>=1&&touch(mine,its);
    if(p&&me.z<f.z-1.2){x.font='bold 12px system-ui';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000a';x.lineWidth=3;x.strokeText('ઢીલ આપો!',p.x,p.y-8);x.fillText('ઢીલ આપો!',p.x,p.y-8);p=null}
-   if(p){f.m+=((hold?1.1:d?1:.2)-f.str)*dt*.45;if(Math.random()<.4)tone(1500+Math.random()*900,.04,'square',.02);
+   if(p){f.pech=true;f.m+=(grip(me)-grip(f)*LEVELS[level].grip)*dt*.45;if(Math.random()<.4)tone(1500+Math.random()*900,.04,'square',.02);
     for(let j=0;j<5;j++)rect(x,j%2?'#fff':'#ffd54f',p.x+Math.random()*14-7,p.y+Math.random()*14-7,2.5,2.5);
-    rect(x,'#0007',p.x-42,p.y-34,84,20);rect(x,f.m>.5?'#4cd964':'#ff453a',p.x-38,p.y-20,76*Math.max(0,Math.min(1,f.m)),4);
+    rect(x,'#0007',p.x-62,p.y-36,124,22);rect(x,f.m>.5?'#4cd964':'#ff453a',p.x-38,p.y-20,76*Math.max(0,Math.min(1,f.m)),4);
     x.fillStyle='#fff';x.font='bold 11px system-ui';x.textAlign='center';x.fillText('પેચ! '+f.who,p.x,p.y-23)}
    else f.m+=(.5-f.m)*dt*.5;
    const fs=26/Math.pow(f.z,.55);kite(f,f.cols,fs);label(f.who,f.x,f.y+fs*1.4+12);

@@ -134,7 +134,7 @@ function drawLobby() {
   });
   $('lock').hidden = !isHost; $('lock').textContent = locked ? '🔒 રૂમ લૉક છે. ખોલવા દબાવો' : '🔓 બધા આવી ગયા? રૂમ લૉક કરો';
   $('opts').hidden = $('start').hidden = !isHost; $('start').disabled = slots.length < 2;
-  $('wait').textContent = isHost ? (slots.length < 2 ? 'મિત્રોની રાહ જોવાય છે… લિંક મોકલીને અહીં પાછા આવો.' : 'બધા આવી જાય એટલે ચગાવો!') : (names[0] || 'મિત્ર') + ' શરૂ કરે તેની રાહ જુઓ…';
+  $('wait').textContent = isHost ? (slots.length < 2 ? 'મિત્રોની રાહ જોવાય છે… લિંક મોકલીને અહીં પાછા આવો. કોઈ ન આવે તો રૂમ છોડીને કોમ્પ્યુટર સાથે રમો.' : 'બધા આવી જાય એટલે ચગાવો!') : (names[0] || 'મિત્ર') + ' શરૂ કરે તેની રાહ જુઓ…';
   show('lobby');
 }
 $('lock').onclick = () => { locked = !locked; drawLobby(); };
