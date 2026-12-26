@@ -17,13 +17,16 @@ canvas{display:block;touch-action:none}
 .card button{font:inherit;font-weight:700;border:0;border-radius:12px;background:#c62828;color:#fff;padding:12px 28px}
 input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px;margin:2px 0;border:1px solid #cbb;border-radius:8px;user-select:text;-webkit-user-select:text}
 .card{max-height:92vh;overflow:auto}.row button{background:#e9dcc2;color:#27150f;padding:8px 10px;margin:6px 2px}.row button.on{background:#1565c0;color:#fff}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:36px;font-weight:900;letter-spacing:5px}#rc{text-transform:uppercase}#rc::placeholder{text-transform:none}#list button,#lock{background:#e9dcc2;color:#27150f;padding:5px 10px;margin-left:8px;font-size:14px}#lock{margin:0 0 6px;padding:9px 12px}button:disabled{opacity:.45}[hidden]{display:none!important}</style></head><body>
+table{width:100%;border-collapse:collapse}td,th{padding:6px 3px;border-bottom:1px solid #e3d3b0}ul{list-style:none;padding:0;font-size:18px;line-height:1.8}#code{font-size:36px;font-weight:900;letter-spacing:5px}#rc{text-transform:uppercase}#rc::placeholder{text-transform:none}#list button,#lock{background:#e9dcc2;color:#27150f;padding:5px 10px;margin-left:8px;font-size:14px}#lock{margin:0 0 6px;padding:9px 12px}button:disabled{opacity:.45}[hidden]{display:none!important}
+#xmas{background:#000a}#xmas .card{position:relative;background:linear-gradient(#c62828,#8e1616);color:#fff;border:3px solid #ffd740;padding:26px 18px 22px;animation:pop .35s ease-out}#xmas .tree{font-size:76px;line-height:1.1}#xmas h1{font-size:30px;margin:8px 0 18px}#xmas #xok{background:#fff;color:#a31515}
+#xmas #xx{position:absolute;right:8px;top:8px;width:44px;height:44px;padding:0;border-radius:50%;background:#0003;font-size:20px}@keyframes pop{from{transform:scale(.6);opacity:0}}@media(prefers-reduced-motion:reduce){#xmas .card{animation:none}}</style></head><body>
 <div id="hud"><span id="h"></span><div id="al"><i></i></div></div><div id="msg"></div><div id="st"><i></i></div><button id="bh">⛏️ Dig</button>
 <div class="o" id="m"><div class="card">
 <div id="menu"><h1>❄️ Snow Fight Online</h1><p id="inv2" hidden></p><input id="n0" placeholder="Your name" maxlength="14"><div id="make"><p><button id="mk">Create room</button></p><p>or join a friend</p></div><input id="rc" placeholder="6-letter room code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6"><p><button id="jn">Join</button></p><p id="own" hidden style="text-decoration:underline;font-size:14px">Create my own room instead</p><p id="err" style="color:#c62828"></p></div>
 <div id="lobby" hidden><h1>Room</h1><div id="code"></div><button id="inv">📤 Invite friends</button><ul id="list"></ul><button id="lock"></button><div class="row" id="tm"><button data-v="2" class="on">2 min</button><button data-v="3">3 min</button><button data-v="5">5 min</button></div><p id="wait"></p><button id="start">Start</button></div>
 <div id="board" hidden><h1>🏆 Scoreboard</h1><table><thead><tr><th>Rank</th><th>Name</th><th>Hits</th><th>Got hit</th><th>Gifts</th></tr></thead><tbody id="rows"></tbody></table><p id="bw"></p><button id="again">Play again</button></div>
 </div></div>
+<div class="o" id="xmas" role="dialog" aria-modal="true" aria-labelledby="xt" hidden><div class="card"><button id="xx" aria-label="Close">✕</button><div class="tree">🎄</div><h1 id="xt">Merry Christmas</h1><button id="xok">Close</button></div></div>
 <script>/**
  * @license
  * Copyright 2010-2023 Three.js Authors
@@ -169,7 +172,7 @@ function snapshot(){const r=v=>Math.round(v*100)/100;return{t:'s',left:r(left),
 function finish(){const rows=[...P].sort((a,b)=>b.hit-a.hit||a.hurt-b.hurt).map(p=>({id:p.id,n:p.n,hit:p.hit,hurt:p.hurt,gift:p.gift}));phase='end';sendAll({t:'end',rows});board(rows)}
 // ---- drawing what the host says ----
 function clearView(){for(const k of ['p','b','m']){view[k].forEach(o=>sc.remove(o.g));view[k].clear()}me=null}
-function beginView(){phase='play';clearView();digging=false;joy=null;mx=mz=0;$('st').style.display='none';show(null)}
+function beginView(){phase='play';$('xmas').hidden=true;clearView();digging=false;joy=null;mx=mz=0;$('st').style.display='none';show(null)}
 function sync(map,list,make){const seen=new Set();for(const d of list){seen.add(d.id);let o=map.get(d.id);if(!o){o=make(d);o.g.position.set(d.x,o.y||0,d.z);map.set(d.id,o)}o.d=d}
  map.forEach((o,id)=>{if(!seen.has(id)){sc.remove(o.g);map.delete(id)}})}
 function apply(s){left=s.left;
@@ -186,7 +189,8 @@ function apply(s){left=s.left;
  const lb=me.has?'❄️ Throw':'⛏️ Dig';if($('bh').textContent!==lb){$('bh').textContent=lb;$('bh').style.background=me.has?'#c62828':'#1565c0'}}
 function board(rows){phase='end';joy=null;mx=mz=0;digging=false;$('st').style.display='none';$('msg').textContent='';const tb=$('rows');tb.textContent='';
  rows.forEach((p,i)=>{const tr=tb.insertRow();[i?i+1:'🥇',p.n,p.hit,p.hurt,p.gift].forEach(v=>tr.insertCell().textContent=v);if(p.id===myId)tr.style.background='#ffe08a'});
- $('again').hidden=!isHost;$('bw').textContent=isHost?'':'Waiting for the host…';show('board')}
+ $('again').hidden=!isHost;$('bw').textContent=isHost?'':'Waiting for the host…';show('board');$('xmas').hidden=false}
+$('xx').onclick=$('xok').onclick=()=>$('xmas').hidden=true; // the scoreboard is underneath
 // ---- controls ----
 $('mk').onclick=()=>{if(!$('n0').value.trim()){$('err').textContent='Enter your name';return}document.activeElement.blur();create()};
 $('jn').onclick=()=>{if(!$('n0').value.trim()){$('err').textContent='Enter your name';return}document.activeElement.blur();join()};
