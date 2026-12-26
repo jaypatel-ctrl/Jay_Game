@@ -9,7 +9,7 @@ const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d
 THREE.ColorManagement.enabled = false; // colours are used exactly as painted
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false;
 const scene = new THREE.Scene(), hands = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, .15, 6000), handCam = new THREE.PerspectiveCamera(58, 2, .05, 5);
-const SUN = V(-.62, .52, .59).normalize(); // over your left shoulder, as in the picture of the city
+const SUN = V(.34, .72, .52).normalize(); // over your right shoulder, as in the picture of the city
 
 // ---- the city: a picture seen from the terrace, laid over the real 3D shapes of the nearby houses ----
 const picture = { t: { value: null } };
@@ -37,7 +37,7 @@ function people() {
   for (const s of [-1, 1]) { add(C(.075, .66), T(s * .1, .42, 0), 2, 0); add(C(.05, .24), T(s * .235, 1.27, 0, 0, s * .12), 1, s); add(C(.042, .24), T(s * .262, 1.0, .03, -.15), 0, s); }
   add(new THREE.CylinderGeometry(.19, .23, .55, 10), T(0, 1.02, 0), 1, 0); add(C(.15, .22, 9), T(0, 1.27, 0), 1, 0); add(new THREE.SphereGeometry(.118, 10, 8), T(0, 1.63, .01), 0, 0); add(new THREE.SphereGeometry(.126, 10, 7, 0, 7, 0, 1.75), T(0, 1.655, -.018), 3, 0);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('arm', new THREE.Float32BufferAttribute(arm, 1)); g.setIndex(idx);
-  const shirts = ['#d3222f', '#f2a81d', '#1c63c4', '#eee9df', '#2c8a43', '#b3206b', '#e56a1c', '#127f88', '#6f3aa6'].map(c => new THREE.Color(c)), a = new Float32Array(PEOPLE * 4), m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...crowdU, sun: { value: SUN } },
+  const shirts = ['#9d3a3a', '#c1933f', '#41628c', '#d6d1c6', '#4f7355', '#86405f', '#b0683f', '#3f7678', '#5d6470'].map(c => new THREE.Color(c)), a = new Float32Array(PEOPLE * 4), m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...crowdU, sun: { value: SUN } },
     vertexShader: `attribute float part,arm;attribute vec4 who;uniform float t,joy;varying vec3 c;uniform vec3 sun,dim;void main(){vec3 p=position,n=normal;float busy=max(step(.45,fract(who.w*7.3)),joy);
 if(arm!=0.){float r=busy*(2.45+.35*sin(t*(2.+who.w*2.)+who.w*20.+arm));vec3 s=vec3(arm*.2,1.4,0.);p-=s;float k=cos(r),q=sin(r);p=vec3(p.x,p.y*k-p.z*q*-1.,-p.y*q*-1.+p.z*k);p=vec3(p.x,p.y,-p.z);p+=s;n=vec3(n.x,n.y*k,n.z);}
 p.y+=joy*abs(sin(t*7.+who.w*9.))*.22;p.x+=sin(t*.8+who.w*30.)*.03*p.y;vec3 w=normalize(mat3(modelMatrix*instanceMatrix)*n);float l=.52+.62*max(0.,dot(w,sun))+.12*w.y;
@@ -53,7 +53,7 @@ const tex = (c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.p
 const paper = (map, tiles) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, sun: { value: SUN }, t: crowdU.t, dim: crowdU.dim }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
   vertexShader: `${tiles ? 'attribute float kind;' : ''}uniform float t;uniform vec3 sun;varying vec2 v;varying float l;void main(){vec3 p=position;mat4 m=modelMatrix${tiles ? '*instanceMatrix' : ''};float f=t*9.+m[3][0];p.z-=.24*p.x*p.x+.05*p.y*p.y;p.z+=.035*sin(f+p.x*5.)*abs(p.x)+.03*sin(f*1.3+p.y*4.);
 v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3 n=normalize(mat3(m)*normalize(vec3(.48*p.x,.1*p.y,1.)));l=.80+.34*abs(dot(n,sun));gl_Position=projectionMatrix*viewMatrix*m*vec4(p,1.);}`,
-  fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;gl_FragColor=vec4(min(c.rgb*l*mix(dim,vec3(1.),.35),vec3(c.a)),c.a);}' });
+  fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;vec2 q=v*vec2(620.,90.);float fb=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),cr=abs(sin(v.x*41.+sin(v.y*17.)*2.6))*abs(sin(v.y*33.+sin(v.x*23.)*2.2));c.rgb*=.94+.05*fb+.06*cr;float g=dot(c.rgb,vec3(.3,.5,.2));c.rgb=mix(vec3(g),c.rgb,.9);gl_FragColor=vec4(min(c.rgb*l*mix(dim,vec3(1.),.35),vec3(c.a)),c.a);}' });
 const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
 const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
 const OTHERS = 46, SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
@@ -77,14 +77,31 @@ class Ribbon {
 const dor = new Ribbon(56, 0xfff4f8, scene, 7), loop = new Ribbon(18, 0xfff0f6, hands, 0);
 
 // ---- your hands and the firki ----
+const NOISE = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+// real surfaces are never one flat colour: skin has pores, creases and blotches, cloth has a weave, wood has grain
+function real(kind, o) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, ...o }); m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position*100.;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;float skin;' + NOISE + (kind === 'hand' ? `
+float relief(vec3 p){return skin>.5?.3*n3(p*vec3(9.,9.,5.))+.55*abs(n3(p*vec3(2.6,2.6,6.5)+4.)-.5)+.5*n3(p*1.9):1.6*n3(p*vec3(1.5,1.5,.6))+.25*n3(p*8.);}` : `
+float relief(vec3 p){return .6*n3(p*vec3(26.,2.2,26.));}`))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (kind === 'hand' ? `skin=step(.13,diffuseColor.r-diffuseColor.b)*step(diffuseColor.r-diffuseColor.g,.5);
+if(skin>.5){float a=n3(vP*.8),b=n3(vP*2.6+7.),c=n3(vP*9.);diffuseColor.rgb*=vec3(.93,.92,.86)*(.86+.2*a+.1*b);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,.86,.8),smoothstep(.45,.8,b)*.4);diffuseColor.rgb*=1.-.07*smoothstep(.5,.9,c);}else diffuseColor.rgb*=.84+.2*n3(vP*1.3);` : 'diffuseColor.rgb*=.62+.5*n3(vP*vec3(9.,.8,9.))+.22*n3(vP*vec3(22.,2.,22.));'))
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{float q=relief(vP),k=${kind === 'hand' ? '(skin>.5?.05:.06)' : '.014'};vec3 dx=dFdx(-vViewPosition)*100.,dy=dFdy(-vViewPosition)*100.;float hx=dFdx(q)*k,hy=dFdy(q)*k;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float d=dot(dx,r1);normal=normalize(abs(d)*normal-sign(d)*(hx*r1+hy*r2));}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (kind === 'hand' ? 'roughnessFactor=skin>.5?.46+.22*n3(vP*7.):.95;' : ''))
+      .replace('#include <opaque_fragment>', (kind === 'hand' ? `if(skin>.5){float w=dot(normal,directionalLights[0].direction);outgoingLight+=diffuseColor.rgb*vec3(.5,.13,.06)*directionalLights[0].color*.035*exp(-pow(w*2.6-.1,2.));float e=1.-abs(dot(normal,normalize(vViewPosition)));outgoingLight+=directionalLights[0].color*vec3(.035,.045,.06)*e*e*e;}` : '') + '\n#include <opaque_fragment>');
+  }; return m;
+}
 const soft = new THREE.HemisphereLight(0xdfeaff, 0xb08a6a, 1.75), strong = new THREE.DirectionalLight(0xffe2b8, 2.1); hands.add(soft); { const s = strong; s.position.copy(SUN); hands.add(s); }
-function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), v => v / 60000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
+function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), v => v / 60000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, real('hand', { vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
 const right = hand(rp, rn, rc, ri), left = hand(lp, ln, lc, li), PINCH = V(-.03, .056, -.052), FALL = V(-.03, -.045, -.036);
 const reel = new THREE.Group(); let thread; { // turned wood and coloured manja
-  const wood = new THREE.MeshLambertMaterial({ color: 0xc98d4e }), dark = new THREE.MeshLambertMaterial({ color: 0x8d5527 }), lathe = (p, m, y = 0) => { const q = new THREE.Mesh(new THREE.LatheGeometry(p.map(a => new THREE.Vector2(a[0], a[1])), 28), m); q.position.y = y; reel.add(q); return q; };
+  const wood = real('wood', { color: 0xc79a66, roughness: .5 }), dark = real('wood', { color: 0x83542e, roughness: .42 }), lathe = (p, m, y = 0) => { const q = new THREE.Mesh(new THREE.LatheGeometry(p.map(a => new THREE.Vector2(a[0], a[1])), 28), m); q.position.y = y; reel.add(q); return q; };
   lathe([[0, -.085], [.010, -.085], [.013, -.078], [.010, -.066], [.0105, .05], [.015, .058], [.010, .066], [.010, .20], [.014, .21], [.0105, .22], [.011, .275], [.014, .283], [.010, .292], [0, .292]], wood);
   const disc = [[.01, -.006], [.052, -.005], [.058, -.002], [.058, .003], [.05, .006], [.01, .007]]; lathe(disc, dark, .076); lathe(disc, dark, .19);
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); for (let i = 0; i < 128; i++) { g.fillStyle = ['#ff2f86', '#ff5aa3', '#e01468', '#ff7ab8'][i * 7 % 4]; g.save(); g.translate(0, i * 2); g.transform(1, .05 * (i % 2 ? 1 : -1), 0, 1, 0, 0); g.fillRect(0, -2, 64, 2.4); g.restore(); } const tx = new THREE.CanvasTexture(c); tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = 6;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); for (let i = 0; i < 128; i++) { g.fillStyle = ['#d8307a', '#e2588f', '#a81a55', '#ec7fae'][i * 7 % 4]; g.save(); g.translate(0, i * 2); g.transform(1, .05 * (i % 2 ? 1 : -1), 0, 1, 0, 0); g.fillRect(0, -2, 64, 2.4); g.restore(); } const tx = new THREE.CanvasTexture(c); tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = 6;
   thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .104, 28, 1, true), new THREE.MeshLambertMaterial({ map: tx })); thread.position.y = .133; reel.add(thread);
   for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.0045, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf5c542 })); b.position.set(Math.cos(i * 1.047) * .04, .198, Math.sin(i * 1.047) * .04); reel.add(b); }
 }
