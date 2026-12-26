@@ -3,7 +3,7 @@
 https://jaypatel-ctrl.github.io/Jay_Game/
 
 - `kite/`: kite fight, https://jaypatel-ctrl.github.io/Jay_Game/kite/
-- `snow/`: Snow Fight 3D, https://jaypatel-ctrl.github.io/Jay_Game/snow/
+- `snow/`: Snow Fight 3D, with friends or computer players, https://jaypatel-ctrl.github.io/Jay_Game/snow/
 - `Chhupo_Rustam/`: Chhupo Rustam word game, https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 - `Kachuful/`: Kachuful (Judgement) card game, https://jaypatel-ctrl.github.io/Jay_Game/Kachuful/
 
