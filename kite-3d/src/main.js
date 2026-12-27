@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; import nearPos from '../near_pos.bin'; import nearIdx from '../near_idx.bin'; import ROOFS from '../roofs.json';
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
-import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
+import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -56,15 +56,21 @@ v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3
   fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l,far;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;vec2 q=v*vec2(620.,90.);float fb=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),cr=abs(sin(v.x*41.+sin(v.y*17.)*2.6))*abs(sin(v.y*33.+sin(v.x*23.)*2.2));c.rgb*=.94+.05*fb+.06*cr;float g=dot(c.rgb,vec3(.3,.5,.2));c.rgb=mix(vec3(g),c.rgb,.9);vec3 k=mix(c.rgb*l*mix(dim,vec3(1.),.35),vec3(.72,.76,.82)*dim*c.a,far);gl_FragColor=vec4(min(k,vec3(c.a)),c.a);}' });
 const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
 const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
-const OTHERS = 46, SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
-{ const kind = new Float32Array(OTHERS); for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 45 + far * 420, az = (Math.random() * 170 - 85) * DEG; others.push({ a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
+// The nearest NEAR of them can be cut: their dor are drawn clearly. The rest are only far away in the sky.
+const NEAR = 14, OTHERS = 46, KIND = new Float32Array(46), SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
+{ const kind = KIND; for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 45 + far * 420, az = (Math.random() * 170 - 85) * DEG; const near = i < NEAR, side = i % 2 ? 1 : -1; others.push(near ? (() => { const d = 60 + (i * 37 % 100) * 1.5, az = (-70 + i * 140 / (NEAR - 1)) * DEG; return { a: V(Math.sin(az) * d, -6, -Math.cos(az) * d), h: d * (.24 + (i * 5 % 7) * .045), s: 1.5 + d * .009, dx: side * d * (.55 + (i * 3 % 5) * .13), ph: i * 5.3, v: .25 + (i % 4) * .06, p: V(0, 0, 0) }; })() : { a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
   flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = dors.frustumCulled = false; flock.renderOrder = 2; dors.renderOrder = 1; dors.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(OTHERS * SEG * 6), 3)); scene.add(flock, dors); }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Z = V(0, 0, 1), S = V(1, 1, 1), tmp = V(0, 0, 0), EYE = V(0, 0, 0);
+const angles = p => [Math.atan2(p.x, -p.z) / DEG, Math.asin(p.y / p.length()) / DEG], extras = Array.from({ length: NEAR }, (_, i) => ({ a: [0, -9], k: [0, -8], L: 100, kite: KIND[i], out: 0 }));
 function moveOthers(t) {
   const L = dors.geometry.attributes.position.array; let n = 0;
   others.forEach((k, i) => {
     const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.k.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3);
-    M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); S.setScalar(k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
+    M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0; S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
+    if (x) { // the same dor for the eye and for the rules
+      const sag = k.h * .62 * (x === match?.rub?.x ? .55 : 1), P = k.dor.pts; k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - sag * 4 * u * (1 - u) * .5, mix(k.a.z, k.p.z, u)); if (x === match?.rub?.x) P[j].y += Math.sin(t * 70 + j) * .0025 * P[j].length() * Math.sin(u * Math.PI); }
+      if (!gone) k.dor.draw(cam.position, () => .0007); x.line = P.map(angles); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); n += SEG * 6; return;
+    }
     for (let j = 0; j < SEG; j++) for (const u of [j / SEG, (j + 1) / SEG]) { L[n++] = mix(k.a.x, k.p.x, u); L[n++] = mix(k.a.y, k.p.y, u) - k.h * .5 * u * (1 - u); L[n++] = mix(k.a.z, k.p.z, u); }
   }); flock.instanceMatrix.needsUpdate = true; dors.geometry.attributes.position.needsUpdate = true;
 }
@@ -74,29 +80,16 @@ class Ribbon {
   constructor(n, color, where, order) { this.n = n; this.pts = Array.from({ length: n + 1 }, () => V(0, 0, 0)); this.g = new THREE.BufferGeometry(); this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3)); const ix = []; for (let i = 0; i < n; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); this.g.setIndex(ix); this.m = new THREE.Mesh(this.g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.renderOrder = order; where.add(this.m); }
   draw(eye, width) { const a = this.g.attributes.position.array, d = V(0, 0, 0), e = V(0, 0, 0); for (let i = 0; i <= this.n; i++) { const p = this.pts[i], q = this.pts[Math.min(this.n, i + 1)], o = this.pts[Math.max(0, i - 1)]; d.subVectors(q, o); e.subVectors(eye, p); const r = e.length() * width(i / this.n); d.cross(e).normalize().multiplyScalar(r); a.set([p.x + d.x, p.y + d.y, p.z + d.z, p.x - d.x, p.y - d.y, p.z - d.z], i * 6); } this.g.attributes.position.needsUpdate = true; }
 }
-const dor = new Ribbon(56, 0xfff4f8, scene, 7), loop = new Ribbon(18, 0xfff0f6, hands, 0);
+const dor = new Ribbon(56, 0xfff4f8, scene, 7), tail = new Ribbon(30, 0xf4ecec, scene, 7), loop = new Ribbon(18, 0xfff0f6, hands, 0);
+for (const k of others.slice(0, NEAR)) k.dor = new Ribbon(18, 0xe9e2ea, scene, 4);
 
-// ---- your hands and the firki ----
-const NOISE = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
-// real surfaces are never one flat colour: skin has pores, creases and blotches, cloth has a weave, wood has grain
-function real(kind, o) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, ...o }); m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position*100.;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;float skin;' + NOISE + (kind === 'hand' ? `
-float relief(vec3 p){return skin>.5?.3*n3(p*vec3(9.,9.,5.))+.55*abs(n3(p*vec3(2.6,2.6,6.5)+4.)-.5)+.5*n3(p*1.9):1.6*n3(p*vec3(1.5,1.5,.6))+.25*n3(p*8.);}` : `
-float relief(vec3 p){return .6*n3(p*vec3(26.,2.2,26.));}`))
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (kind === 'hand' ? `skin=step(.13,diffuseColor.r-diffuseColor.b)*step(diffuseColor.r-diffuseColor.g,.5);
-if(skin>.5){float a=n3(vP*.8),b=n3(vP*2.6+7.),c=n3(vP*9.);diffuseColor.rgb*=vec3(.93,.92,.86)*(.86+.2*a+.1*b);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,.86,.8),smoothstep(.45,.8,b)*.4);diffuseColor.rgb*=1.-.07*smoothstep(.5,.9,c);}else diffuseColor.rgb*=.84+.2*n3(vP*1.3);` : 'diffuseColor.rgb*=.62+.5*n3(vP*vec3(9.,.8,9.))+.22*n3(vP*vec3(22.,2.,22.));'))
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float q=relief(vP),k=${kind === 'hand' ? '(skin>.5?.05:.06)' : '.014'};vec3 dx=dFdx(-vViewPosition)*100.,dy=dFdy(-vViewPosition)*100.;float hx=dFdx(q)*k,hy=dFdy(q)*k;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float d=dot(dx,r1);normal=normalize(abs(d)*normal-sign(d)*(hx*r1+hy*r2));}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (kind === 'hand' ? 'roughnessFactor=skin>.5?.46+.22*n3(vP*7.):.95;' : ''))
-      .replace('#include <opaque_fragment>', (kind === 'hand' ? `if(skin>.5){float w=dot(normal,directionalLights[0].direction);outgoingLight+=diffuseColor.rgb*vec3(.5,.13,.06)*directionalLights[0].color*.035*exp(-pow(w*2.6-.1,2.));float e=1.-abs(dot(normal,normalize(vViewPosition)));outgoingLight+=directionalLights[0].color*vec3(.035,.045,.06)*e*e*e;}` : '') + '\n#include <opaque_fragment>');
-  }; return m;
-}
-const soft = new THREE.HemisphereLight(0xdfeaff, 0xb08a6a, 1.75), strong = new THREE.DirectionalLight(0xffe2b8, 2.1); hands.add(soft); { const s = strong; s.position.copy(SUN); hands.add(s); }
-// The sleeve is drawn out past the elbow so that its end is never in the picture.
-function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 2.2 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, real('hand', { vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
+// ---- your hands: clean skin, soft light and an ink line, as in a drawing ----
+const handU = { sun: { value: V(-.35, .75, .55).normalize() }, tone: { value: new THREE.Color(1, 1, 1) } }, skinMat = new THREE.ShaderMaterial({ uniforms: handU, vertexColors: true, side: THREE.DoubleSide,
+  vertexShader: 'varying vec3 c,n,e;void main(){c=color;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);e=-p.xyz;gl_Position=projectionMatrix*p;}',
+  fragmentShader: 'uniform vec3 sun,tone;varying vec3 c,n,e;void main(){vec3 N=normalize(n);if(dot(N,e)<0.)N=-N;float l=dot(N,sun),k=.74+.16*smoothstep(-.35,.0,l)+.12*smoothstep(.15,.75,l);vec3 q=c*mix(vec3(.93,.80,.78),vec3(1.),smoothstep(-.4,.3,l))*k*1.06;gl_FragColor=vec4(q*tone,1.);}' }),
+  inkMat = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*.0021*-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'void main(){gl_FragColor=vec4(.13,.06,.045,1.);}' });
+// The arm is drawn out past the elbow so that its end is never in the picture.
+function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 2.2 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const o = new THREE.Group(); o.add(new THREE.Mesh(g, inkMat), new THREE.Mesh(g, skinMat)); hands.add(o); return o; }
 // Two hands. Each has a closed and an open shape; the left one is the right one in a mirror.
 const PINCH = V(-.03, .056, -.052), PALM = V(-.012, .02, -.07), arms = [1, -1].map(side => { const shut = hand(rp, rn, rc, ri), open = hand(op, on, oc, oi), g = new THREE.Group(); g.add(shut, open); shut.scale.x = open.scale.x = side; hands.add(g); return { g, shut, open, side, x: side * .5, y: -.2, roll: 0 }; });
 const work = { lead: 0, s: 0, seen: 0, still: 9, flat: 0 }, GRIP = V(0, -.2, -.45); // GRIP: where the string is held
@@ -106,7 +99,7 @@ const work = { lead: 0, s: 0, seen: 0, still: 9, flat: 0 }, GRIP = V(0, -.2, -.4
 const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, p: V(r.x, r.h - 17.3, -r.y) }; });
 let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
-let yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
+let trail = -.7, yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
 function kiteSize(L) { return L * Math.tan(Math.max(.5, 5 / Math.pow(Math.max(.75, L / 46), .8)) * DEG); } // near it fills the hand, at two kilometres it is a speck
 let wide = 61; const zoom = L => 1 - .24 * clamp(Math.log(Math.max(1, L / 110)) / 3, 0, 1); // your eyes follow it into the distance
 function setKite(m, k, t) {
@@ -114,7 +107,7 @@ function setKite(m, k, t) {
 }
 // Hand over hand, as real flyers do: one hand takes the string in the middle and draws it out to its own side, while the other comes in from the edge to take it next.
 // Holding still, only the right hand is there. Giving dheel, it opens and the string runs over the palm.
-const HOLD = V(0, 0, 0);
+const HOLD = V(0, 0, 0), W0 = V(0, 0, 0);
 function moveHands(dt, t, k, input, gone) {
   const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, edge = Math.min(.36, hy * handCam.aspect + .1), gx = (k.az * DEG - yaw) * .16 + (tall ? .01 : .02), gy = -hy * (tall ? .47 : .4); w.seen = k.drawn;
   if (d > 0) { w.s += d * 2.6; w.still = 0; } else { w.still += dt; if (w.still > .1) w.s = w.lead ? w.s + dt * 4.5 : Math.max(0, w.s - dt * 3); } // the right hand always ends up holding it
@@ -134,17 +127,20 @@ function moveHands(dt, t, k, input, gone) {
 }
 const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
-  const k = state.k, input = state.input, e = 1 - Math.exp(-2.6 * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : k.az * .86, tp = idle ? 3 + Math.sin(t * .13) * 3 : 3 + (k.el - 8) * .62; yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
+  const k = state.k, input = state.input, e = 1 - Math.exp(-2.6 * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : k.az * .88, tp = idle ? 3 + Math.sin(t * .13) * 3 : look(k.el); yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch, -yaw, Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
   const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
-  if (idle) for (const a of arms) a.g.visible = false; loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
+  if (idle) for (const a of arms) a.g.visible = false; tail.m.visible = loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
   if (idle || gone) return;
   // the kite, a little larger than life so it stays visible far away
   setKite(mine, k, t);
   // the dor hangs lower when it is loose, and the wind bends it sideways
   A3.copy(GRIP); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), far = 1 / (1 + span / 220), near = 1.8 + 2.4 * (1 - far), sag = span * (.004 + .085 * Math.pow(1 - k.ten, 1.6)) * far, bow = span * .05 * (1 - k.ten) * k.windX * far; // near: more points close to the hand, where a long string bends most in the picture
-  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + (Math.sin(t * 13 + u * 9) * .0009 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * Math.min(span, 260) * h; } dor.draw(cam.position, u => mix(.00125, .0006, Math.min(1, u * 3)));
+  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + (Math.sin(t * 13 + u * 9) * .0009 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * Math.min(span, 260) * h; } dor.draw(cam.position, u => mix(.00125, .0006, Math.min(1, u * 3))); if (match && k.up >= 1) match.line = dor.pts.filter((_, i) => i % 4 === 0).map(angles);
+  // a loose thread trails from the kite and swings after it
+  const s = kiteSize(k.L), long = Math.max(s * 2.2, k.L * .085), side = -(k.windX >= 0 ? 1 : -1) * .75 - clamp(k.va * .03, -.8, .8); mine.localToWorld(W0.set(0, -1.05, 0)); trail += (side - trail) * Math.min(1, dt * 1.6);
+  for (let i = 0; i <= tail.n; i++) { const u = i / tail.n, a = u * 7.5 - t * 3.2, c = Math.cos(k.az * DEG), q = Math.sin(k.az * DEG), x = (trail * u + Math.sin(a * .6) * .08 * u) * long, y = (-u * .45 + Math.sin(a) * .17 * Math.sqrt(u) + .12 * u * u) * long; tail.pts[i].set(W0.x + x * c, W0.y + y, W0.z + x * q); } tail.draw(cam.position, () => .0008);
   // under the hand the string falls to the terrace: straight while it is pulled, loose and curling when it runs
   const by = -Math.tan(handCam.fov * DEG / 2) * -GRIP.z * 1.1; for (let i = 0; i <= loop.n; i++) { const u = i / loop.n, p = loop.pts[i]; p.set(GRIP.x * (1 - u * .8), mix(GRIP.y, by, u), GRIP.z + .02 * u); p.x += Math.sin(u * 9 - t * (3 + input.slack * 14)) * (.002 + .010 * Math.max(input.slack, 1 - k.ten)) * Math.sin(u * 2.6); } loop.draw(EYE, () => .001);
 }
@@ -155,7 +151,7 @@ function nameTag(text, col) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 72; const g = c.getContext('2d'); let f = 40; g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; f = Math.min(f, f * 350 / g.measureText(text).width); g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#0b1622'; g.strokeText(text, 192, 38); g.fillStyle = col; g.fillText(text, 192, 38);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true })); s.scale.set(.36, .0675, 1); s.renderOrder = 9; scene.add(s); return s;
 }
-const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null })), W0 = V(0, 0, 0), touchPoint = V(0, 0, 0);
+const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null })), touchPoint = V(0, 0, 0);
 function placeRivals(t) {
   rivals.forEach((r, i) => {
     const p = match?.players[i + 1], on = !!p && state.on && !p.wait; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on; if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
@@ -168,7 +164,7 @@ function placeRivals(t) {
   });
 }
 // cut kites, floating down
-const drops = Array.from({ length: 5 }, () => ({ kite: bigKite(6), dor: new Ribbon(40, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
+const drops = Array.from({ length: 9 }, () => ({ kite: bigKite(6), dor: new Ribbon(40, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
 drops.forEach(d => { d.ring = document.createElement('div'); d.ring.className = 'catch'; d.ring.hidden = true; $('hud').prepend(d.ring); });
 const onScreen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, ok: q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 }; };
 function placeDrops(dt, t) {
@@ -183,19 +179,21 @@ function tryCatch(x, y) { // a tap on a falling kite
 }
 
 // ---- night: tukkal on the dor, lamps and fireworks in the sky ----
-const GLOW = 210; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,150,60,.55)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#e2561a'); b.addColorStop(.6, '#ff9a42'); b.addColorStop(1, '#ffe0a0'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
+const GLOW = 330; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,150,60,.55)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#e2561a'); b.addColorStop(.6, '#ff9a42'); b.addColorStop(1, '#ffe0a0'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
 const pointMat = (map, more) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size;attribute vec3 tint;varying vec3 c;void main(){c=tint;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_PointSize=size;}', fragmentShader: map ? 'uniform sampler2D map;varying vec3 c;void main(){vec4 q=texture2D(map,gl_PointCoord);gl_FragColor=vec4(q.rgb*c*q.a,q.a);}' : 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c*smoothstep(.5,.0,d),1.);}' });
 function cloud(n, map) { const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['tint', 3], ['size', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s)); const m = new THREE.Points(g, pointMat(map)); m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, n, i: 0, put(p, r, gr, b, s) { if (this.i >= n) return; g.attributes.position.setXYZ(this.i, p.x, p.y, p.z); g.attributes.tint.setXYZ(this.i, r, gr, b); g.attributes.size.setX(this.i++, s); }, done() { g.setDrawRange(0, this.i); this.i = 0; for (const k in g.attributes) g.attributes[k].needsUpdate = true; } }; }
-const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 80 }, () => ({ az: Math.random() * 150 - 75, el: Math.random() ** 1.5 * 52, d: 130 + Math.random() ** .6 * 1100, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
+const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 190 }, () => ({ az: Math.random() * 190 - 95, el: Math.random() ** 1.5 * 52, d: 130 + Math.random() ** .6 * 1100, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
 function nightLife(dt, t) {
-  lamps.m.visible = stars.m.visible = night; if (!night) return; const px = H * scale / 390;
-  for (const w of wish) { w.el += w.v * dt; if (w.el > 52) w.el = -4; lamps.put(dirOf(w.az + Math.sin(t * .2 + w.ph) * 2, w.el).multiplyScalar(w.d), 1, .9, .8, px * (9 + 1500 / w.d)); }
-  const string = (r, n) => { for (let i = 0; i < 6; i++) lamps.put(r.pts[Math.round(n * (.93 - i * .055))], ...TINT[i % 4], px * (21 - i)); }; if (state.on && !state.wait && state.k.up > .6) string(dor, dor.n); rivals.forEach((r, i) => { if (r.kite.visible) string(r.dor, r.dor.n); }); others.forEach((k, i) => { if (i % 6 === 0) for (let j = 1; j < 4; j++) lamps.put(W0.lerpVectors(k.a, k.p, 1 - j * .09), 1, .9, .8, px * 9); }); lamps.done();
+  lamps.m.visible = night; stars.m.visible = true; const hot = match && state.on && (match.fightOf(match.me) || match.rub); // sparks where the two dor rub
+  if (hot) for (let i = 0; i < 7; i++) stars.put(dirOf(hot.at.az + (Math.random() - .5) * 1.7, hot.at.el + (Math.random() - .5) * 1.7).multiplyScalar(60), 1, .75, .35, H * scale / 390 * (3 + Math.random() * 6));
+  if (!night) { stars.done(); return; } const px = H * scale / 390;
+  for (const w of wish) { w.el += w.v * dt; if (w.el > 52) w.el = -4; lamps.put(dirOf(w.az + Math.sin(t * .2 + w.ph) * 2, w.el).multiplyScalar(w.d), 1, .9, .8, px * (4.5 + 1150 / w.d)); }
+  const string = (r, n) => { for (let i = 0; i < 3; i++) lamps.put(r.pts[Math.round(n * (.9 - i * .1))], ...TINT[i], px * (11 - i)); }; if (state.on && !state.wait && state.k.up > .6) string(dor, dor.n); rivals.forEach((r, i) => { if (r.kite.visible) string(r.dor, r.dor.n); }); others.forEach((k, i) => { if (i % 6 === 0) for (let j = 1; j < 4; j++) lamps.put(W0.lerpVectors(k.a, k.p, 1 - j * .09), 1, .9, .8, px * 7); }); lamps.done();
   if ((shellT -= dt) < 0) { shellT = 1.6 + Math.random() * 2.6; burst(Math.random() * 120 - 60, 14 + Math.random() * 26); }
   for (const s of shells) { s.age += dt; for (const v of s.v) { v[3] += v[0] * dt; v[4] += v[1] * dt; v[1] -= 3.2 * dt; stars.put(dirOf(s.az + v[3], s.el + v[4]).multiplyScalar(900), ...s.c.map(q => q * Math.max(0, 1 - s.age / 1.7)), px * 5); } } shells = shells.filter(s => s.age < 1.7); stars.done();
 }
 function burst(az, el) { const c = [[1, .3, .25], [1, .8, .25], [.35, 1, .5], [.4, .7, 1], [1, .45, .8]][Math.random() * 5 | 0], v = []; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.3, s = 2 + Math.random() * 6; v.push([Math.cos(a) * s, Math.sin(a) * s + 1.5, 0, 0, 0]); } shells.push({ az, el, c, v, age: 0 }); sound.boom(); }
-async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); soft.intensity = on ? 1.1 : 1.75; soft.color.set(on ? 0xc4b8e0 : 0xdfeaff); strong.intensity = on ? 1.5 : 2.1; strong.color.set(on ? 0xffc78a : 0xffe2b8); dors.material.opacity = on ? .16 : .3; }
+async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); handU.tone.value.set(on ? 0xf2dcd0 : 0xffffff); dors.material.opacity = on ? .16 : .3; }
 
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
@@ -223,11 +221,11 @@ function note(s) { const d = document.createElement('div'); d.textContent = s; $
 function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
-    crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.l.k.az, e.l.k.el);
-    if (e.w === me || e.l === me) buzz(e.w === me ? 70 : [90, 50, 160]); if (e.w === me) pop('કાયપો છે!', `${e.l.name} નો પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${e.l.name} નો પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
+    crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(...(e.x ? e.x.k : [e.l.k.az, e.l.k.el])); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
+    if (e.l === me) buzz([90, 50, 160]); if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${who} પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
     if (e.l !== me) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } else note(`${e.p.name} એ કપાયેલો પતંગ પકડ્યો`); }
-  else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'free' && e.a === me) note('પેચ છૂટ્યો'); else if (e.type === 'end') finish(e.rank);
+  else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'touch') { sound.zing(); buzz(30); } else if (e.type === 'free' && e.a === me) note('પેચ છૂટ્યો'); else if (e.type === 'end') finish(e.rank);
 }
 const ACT = { pull: ['ઝડપી ખેંચ! ચાલુ રાખો', 1], long: ['લાંબી ઢીલ! ચાલુ રાખો', 1], weak: ['ખેંચ ધીમી છે. ઝડપથી ખેંચો', 0], slack: ['ઢીલ અટક્યા વગર આપો', 0], still: ['દોરી ઘસાય છે! ખેંચો કે ઢીલ આપો', -1], empty: ['દોરી ટૂંકી થઈ ગઈ! ઢીલ આપો', -1] };
 function board() {
@@ -235,10 +233,9 @@ function board() {
 }
 function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = k.windX > 0 ? '→' : '←'; $('clock').textContent = '⏱ ' + gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
-  const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; $('ten').style.transform = `scaleX(${wait ? 0 : clamp(k.ten, .02, 1)})`; board();
+  const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; board();
   $('again').hidden = !wait; if (wait) $('again').textContent = 'નવો પતંગ ' + gu(Math.ceil(state.wait)) + ' સેકન્ડમાં';
-  $('pech').hidden = !f; if (f) { const o = f.b, a = ACT[k.act]; $('foe').textContent = o.name; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, o.k.str)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
-  else if (match.near && !wait && lesson > 2) { if (tipT < .5) tip(match.near.need === 'slack' ? `${esc(match.near.p.name)} નો પતંગ દૂર છે: <b>ઢીલ આપો</b>` : `${esc(match.near.p.name)} નો પતંગ નજીક છે: <b>ખેંચો</b>`, 1); }
+  const x = match.rub?.x; $('pech').hidden = !f && !x; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
@@ -265,7 +262,7 @@ function gravity(e) {
 }
 addEventListener('devicemotion', gravity);
 const pickRow = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); fn(Number(b.dataset.v)); });
-let mins = 3, count = 3, level = 1, myKite = 0, wantNight = 0;
+let mins = 3, count = 3, level = 0, myKite = 0, wantNight = 1;
 pickRow('mins', v => mins = v); pickRow('level', v => level = v); pickRow('light', v => { wantNight = v; setNight(!!v); }); pickRow('count', v => { count = v; [...document.querySelectorAll('.friend')].forEach((q, i) => q.hidden = i >= v); });
 PATTERNS.forEach((p, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 120; drawPattern(c.getContext('2d'), 120, p); b.dataset.v = i; b.setAttribute('aria-pressed', i === 0); b.setAttribute('aria-label', 'પતંગ ' + gu(i + 1)); b.append(c); $('kites').append(b); }); pickRow('kites', v => myKite = v);
 $('showRules').onclick = () => { $('setup').hidden = true; $('rules').hidden = false; }; $('closeRules').onclick = () => { $('setup').hidden = false; $('rules').hidden = true; };
@@ -275,7 +272,7 @@ async function begin() {
   const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return; } $('err').textContent = ''; document.activeElement?.blur(); sound.start();
   try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {});
   const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite), order = [2, 0, 1, 3, 4]; // friends fill the roofs from the middle
-  await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES] }); state = match.me; state.on = true; mine.material = papers[myKite];
+  await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES], extras }); state = match.me; state.on = true; mine.material = papers[myKite];
   rivals.forEach((r, i) => { if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } const p = match.players[i + 1]; if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); } });
   $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name;
 }
@@ -286,7 +283,7 @@ let last = 0, slowT = 0, frames = 0, risen = false, hudT = 0;
 function step(dt, t) {
   crowdU.t.value = t; crowdU.joy.value = Math.max(0, crowdU.joy.value - dt * .3);
   if (state.on) {
-    if (state.input.slack > .15) done('slack', dt); match.step(dt); if (match.fightOf(state) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state)); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
+    if (state.input.slack > .15) done('slack', dt); match.step(dt); if ((match.fightOf(state) || match.rub) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state) || match.rub); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) happen(e);
   }
   place(dt, t); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
@@ -296,5 +293,5 @@ function loopFrame(now) {
   requestAnimationFrame(loopFrame); if (window.PAUSE) return; const raw = last ? (now - last) / 1000 : .016; last = now; step(Math.min(.05, raw), now / 1000); draw();
   if (raw < .2) { slowT += raw; if (++frames === 90) { if (slowT / 90 > .024 && scale > .8) { scale = Math.max(.8, scale * .82); size(); } frames = slowT = 0; } } // a slow phone gets a lighter picture
 }
-people(); loadCity().then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
+people(); loadCity().then(() => setNight(true)).then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
 window.GAME = { get match() { return match; }, step, draw, renderer };

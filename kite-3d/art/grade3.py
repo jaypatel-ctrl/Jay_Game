@@ -51,3 +51,8 @@ o+=np.random.default_rng(1).normal(0,.004,o.shape[:2])[...,None]
 lum=o.mean(2); soft=gaussian_filter(lum,1.1); o+=((lum-soft)*.55)[...,None] # the crispness of a phone camera
 g1=gaussian_filter(np.random.default_rng(2).normal(0,1,o.shape[:2]).astype(np.float32),.7); o+=(g1*.011*(1.2-np.clip(o.mean(2),0,1)))[...,None]
 im=Image.fromarray((np.clip(o,0,1)*255).astype(np.uint8)); im.save(n+'.png'); print(im.size)
+
+if sys.argv[1]=='night': # the night sky is much darker towards the top; lamps, moon and stars keep their light
+    from PIL import Image; import numpy as np
+    a=np.asarray(Image.open('night.png').convert('RGB')); el=70-115*np.arange(a.shape[0])/a.shape[0]; f=np.interp(el,[-3,3,14,30,60],[1,.86,.52,.36,.30]); s=np.clip((a.max(2)/255.-.30)/.6,0,1); s=s*s*(3-2*s); k=f[:,None]+(1-f[:,None])*s
+    Image.fromarray((a*k[:,:,None]).astype(np.uint8)).save('night.png')

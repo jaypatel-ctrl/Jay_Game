@@ -6,6 +6,7 @@ The next version of `kite/`, built in three steps: (1) 3D scene and controls, (2
 
 `index.html` is the whole game in one file. **Do not edit it**: change `src/` and run `npm i three@0.188.0 esbuild && node build.mjs index.html` here.
 
+- The nearest 14 kites of the other terraces (`extras`) can be cut like a rival's. The rules check the first player's dor exactly as it is drawn (`match.line`), so what crosses on the screen crosses in the game.
 - `src/main.js`: scene, flying, hands, touch. `src/rules.js`: flying, pech, cutting, points and the computer players, without any drawing, so online rooms can use it too; test it with `node rules.test.mjs`. `src/patang.js`: kite designs. `src/sound.js`: tunes and sounds, all made in code. `src/page.html`: page and words.
 - `day.webp`, `night.webp`, `near_*.bin`, `roofs.json`: the city, made for this game with Blender. The picture (200 degrees wide, 70 up to 45 down) is laid over the real shapes of the nearby houses, so it costs a phone very little.
 - `right_*.bin`, `open_*.bin`: the right hand closed and open, made by `art/hands.py` (the left hand is its mirror image). `moveHands` in `src/main.js` moves them: hand over hand for kheench, the string over the open palm for dheel.

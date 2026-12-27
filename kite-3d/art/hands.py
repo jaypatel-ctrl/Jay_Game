@@ -27,9 +27,9 @@ def fist(grip):
     g=grip
     for z0,z1,ln,r in ((2.75,2.95,1.0,.92),(.95,1.0,1.08,.95),(-.95,-.95,1.0,.9),(-2.65,-2.75,.84,.78)):
         k=(1.6,3.5,z0); a=(.2-g*.2,3.5+2.9*ln,z1+.1); b=(-3.3-g*.7,3.5+2.7*ln-.3,z1); c=(-3.9-g*.5,3.5+.6*ln,z1-.05); d=(-2.7-g*.2,2.3,z1-.05)
-        if g<0: a=(1.1,3.5+2.9*ln,z1*1.12+.25); b=(-.6,3.5+4.9*ln,z1*1.16+.2); c=(-2.0,3.5+5.7*ln,z1*1.16+.1); d=(-3.1,3.5+5.9*ln,z1*1.14) # fingers let go of the string
+        if g<0: a=(1.7,3.5+2.7*ln,z1*1.04+.1); b=(1.35,3.5+4.6*ln,z1*1.05+.1); c=(.85,3.5+5.6*ln,z1*1.05+.05); d=(.3,3.5+6.3*ln,z1*1.03) # the flat hand: the string runs over it
         L.append([(k,r*1.12),(a,r*1.02),(b,r*.93),(c,r*.85),(d,r*.74)])
-    if g<0: th=[((-.4,-3.0,2.0),1.6),((-3.2,-.2,3.4),1.18),((-4.8,2.4,4.7),1.0),((-5.0,4.9,5.3),.78)]
+    if g<0: th=[((-.2,-3.0,1.8),1.65),((-1.5,-.9,4.0),1.25),((-1.7,.5,6.4),1.02),((-1.1,1.1,8.5),.8)]
     elif g<.5: th=[((-.4,-3.0,2.0),1.6),((-3.0,.2,3.5),1.18),((-3.9,3.0,4.6),1.0),((-2.7,5.3,4.9),.78)]
     else: th=[((-.4,-3.0,1.8),1.6),((-3.6,-.2,2.9),1.2),((-5.0,2.8,2.9),1.0),((-4.4,5.6,2.4),.8)]
     L.append(th); L.append([((.6,-3.6,.2),2.25),((.4,-7.4,-.5),2.15),((.6,-14,-1.6),2.7),((1.2,-24,-3.4),3.5)])
@@ -38,7 +38,7 @@ out={}
 for name,g in (('right',0),('open',-1)):
     L,th=fist(g); V,F,N=fuse(L,.2,5200,5); n0=len(V)
     bvh=BVHTree.FromPolygons([tuple(v) for v in V],[tuple(int(i) for i in f) for f in F]); rng=np.random.default_rng(1); D=rng.normal(size=(56,3)); D/=np.linalg.norm(D,axis=1)[:,None]; col=np.zeros((n0,3))
-    skin=np.array([.80,.545,.40]); deep=np.array([.40,.20,.15]); red=np.array([.86,.50,.40])
+    skin=np.array([.95,.735,.60]); deep=np.array([.50,.27,.20]); red=np.array([.97,.66,.55])
     for i in range(n0):
         n=N[i]; hit=0; tot=0
         for d in D:
@@ -59,7 +59,7 @@ for name,g in (('right',0),('open',-1)):
     for j in (0,1):
         for i in range(14): p,q,r,s=j*14+i,j*14+(i+1)%14,(j+1)*14+(i+1)%14,(j+1)*14+i; fs+= [(p,q,r),(p,r,s)]
     parts.append((np.array(vs),np.array(fs),np.array(ns),np.tile((.95,.76,.68),(len(vs),1))))
-    # sleeve with folds, and a thread or a bangle on the wrist
+    # a thread on the wrist; the arm is bare
     def tube(ps,K,colf,wob=0):
         vs=[];ns=[];cs=[];fs=[]
         for j,(p,r) in enumerate(ps):
@@ -68,9 +68,6 @@ for name,g in (('right',0),('open',-1)):
         for j in range(len(ps)-1):
             for i in range(K): a,b,c,d=j*K+i,j*K+(i+1)%K,(j+1)*K+(i+1)%K,(j+1)*K+i; fs+=[(a,b,c),(a,c,d)]
         return np.array(vs),np.array(fs),np.array(ns),np.array(cs)
-    base=np.array((.93,.88,.78)) if g<.5 else np.array((.93,.88,.78)); path=lambda y:(.6+max(0,-y-14)*.06,y,-1.6-max(0,-y-14)*.18)
-    ps=[(path(-12.6),2.9)]+[(path(-12.6),3.75),(path(-12.9),3.95),(path(-14),3.95),(path(-14.2),3.8)]+[(path(-15.3-i*1.3),3.95+i*.13) for i in range(12)]
-    parts.append(tube(ps,30,lambda j,t:(np.array((.55,.45,.4)) if j==0 else np.array((.80,.22,.16)) if 1<=j<=3 else base*(.86+.14*math.sin(3*t+j*1.7))),.02))
     parts.append(tube([((.42,-6.9,-.42),2.3),((.42,-7.1,-.44),2.46),((.42,-7.5,-.5),2.46),((.42,-7.7,-.52),2.3)],26,lambda j,t:np.array((.78,.10,.10)) if (int(t*8)%3) else np.array((.95,.70,.16))))
     v=[];f=[];n=[];c=[];o=0
     for a,b,d,e in parts: v.append(a);f.append(b+o);n.append(d);c.append(e);o+=len(a)
