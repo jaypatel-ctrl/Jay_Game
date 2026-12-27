@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; import nearPos from '../near_pos.bin'; import nearIdx from '../near_idx.bin'; import ROOFS from '../roofs.json';
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
+import hp from '../half_pos.bin'; import hn from '../half_nor.bin'; import hc from '../half_col.bin'; import hi from '../half_idx.bin';
 import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -90,9 +91,9 @@ const handU = { sun: { value: V(-.35, .75, .55).normalize() }, tone: { value: ne
   inkMat = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*.0021*-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'void main(){gl_FragColor=vec4(.13,.06,.045,1.);}' });
 // The arm is drawn out past the elbow so that its end is never in the picture.
 function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 2.2 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const o = new THREE.Group(); o.add(new THREE.Mesh(g, inkMat), new THREE.Mesh(g, skinMat)); hands.add(o); return o; }
-// Two hands. Each has a closed and an open shape; the left one is the right one in a mirror.
-const PINCH = V(-.03, .056, -.052), PALM = V(-.012, .02, -.07), arms = [1, -1].map(side => { const shut = hand(rp, rn, rc, ri), open = hand(op, on, oc, oi), g = new THREE.Group(); g.add(shut, open); shut.scale.x = open.scale.x = side; hands.add(g); return { g, shut, open, side, x: side * .5, y: -.2, roll: 0 }; });
-const work = { lead: 0, s: 0, seen: 0, still: 9, flat: 0 }, GRIP = V(0, -.2, -.45); // GRIP: where the string is held
+// Two hands. Each has three shapes: closed, open flat, and half open to reach for the string; the left one is the right one in a mirror.
+const PINCH = V(-.03, .056, -.052), PALM = V(-.012, .02, -.07), arms = [1, -1].map(side => { const g = new THREE.Group(), shapes = { shut: hand(rp, rn, rc, ri), open: hand(op, on, oc, oi), half: hand(hp, hn, hc, hi) }; for (const s in shapes) { shapes[s].scale.x = side; g.add(shapes[s]); } hands.add(g); return { g, shapes, side, x: side * .5, y: -.2, roll: 0 }; });
+const work = { s: 0, seen: 0, rate: 0, busy: 0, flat: 0 }, GRIP = V(0, -.2, -.45); // GRIP: where the string is held
 
 // ---- the round ----
 // Rivals stand on the five open roofs. Before a round, `state` is only a kite that is not drawn.
@@ -105,25 +106,27 @@ let wide = 61; const zoom = L => 1 - .24 * clamp(Math.log(Math.max(1, L / 110)) 
 function setKite(m, k, t) {
   m.position.copy(dirOf(k.az, k.el)).multiplyScalar(k.L); M4.lookAt(EYE, m.position, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromEuler(new THREE.Euler(-.3 - k.ten * .15 + (1 - k.ten) * .35, Math.sin(t * 2.3 + k.L) * .16 + k.va * .006, -k.nose + Math.sin(t * 3.1) * .05 * (1.3 - k.ten), 'ZXY')); m.quaternion.copy(Q).multiply(Q2); m.scale.setScalar(kiteSize(k.L)); m.updateMatrixWorld();
 }
-// Hand over hand, as real flyers do: one hand takes the string in the middle and draws it out to its own side, while the other comes in from the edge to take it next.
-// Holding still, only the right hand is there. Giving dheel, it opens and the string runs over the palm.
+// Kheench, hand over hand and close together: the right hand draws the string down, the left reaches over it, takes the string and draws in turn, while the right opens and comes back.
+// Holding still, only the right hand is there. Giving dheel, it opens flat and the string runs over the palm.
+// One round of the two hands, seen from the string, in hand widths: [when, left x, y, shape, right x, y, shape]
+const ROUND = [[0, -.08, .05, 'half', .02, -.16, 'shut'], [.3, .03, .13, 'half', -.10, -.24, 'shut'], [.5, .05, .14, 'shut', -.05, -.21, 'half'], [.76, -.11, .03, 'shut', .10, -.10, 'half'], [1, -.08, .05, 'half', .02, -.16, 'shut']], HANDW = .31;
 const HOLD = V(0, 0, 0), W0 = V(0, 0, 0);
 function moveHands(dt, t, k, input, gone) {
-  const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, edge = Math.min(.36, hy * handCam.aspect + .1), gx = (k.az * DEG - yaw) * .16 + (tall ? .01 : .02), gy = -hy * (tall ? .47 : .4); w.seen = k.drawn;
-  if (d > 0) { w.s += d * 2.6; w.still = 0; } else { w.still += dt; if (w.still > .1) w.s = w.lead ? w.s + dt * 4.5 : Math.max(0, w.s - dt * 3); } // the right hand always ends up holding it
-  if (w.s >= 1) { w.lead = 1 - w.lead; w.s = 0; if (d > 0) { sound.draw(k.ten); buzz(9); } }
-  w.flat += ((slack > .06 && !w.lead ? 1 : 0) - w.flat) * Math.min(1, dt * 14); const m = 1 - Math.exp(-dt * 26), s = w.s, busy = w.lead || s > .02 || d > 0;
+  const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, out = Math.min(.5, hy * handCam.aspect + .14), gx = (k.az * DEG - yaw) * .16 + (tall ? 0 : .02), gy = -hy * (tall ? .44 : .36); w.seen = k.drawn;
+  w.rate += (d / Math.max(dt, .001) - w.rate) * (1 - Math.exp(-dt / (d > 0 ? .05 : .2))); const pulling = !gone && w.rate > .12; w.busy += ((pulling ? 1 : 0) - w.busy) * (1 - Math.exp(-dt * (pulling ? 26 : 7))); // the hands go on by themselves while the finger is lifted for the next swipe
+  if (pulling) { const was = w.s; w.s += Math.min(3, .8 + w.rate * 1.7) * dt; if (was < .5 && w.s >= .5 || w.s >= 1) { sound.draw(k.ten); buzz(9); } w.s %= 1; } else if (w.busy < .05) w.s = 0;
+  w.flat += ((slack > .06 && !pulling ? 1 : 0) - w.flat) * Math.min(1, dt * 14);
+  let n = 0; while (w.s > ROUND[n + 1][0]) n++; const p = ROUND[n], q = ROUND[n + 1], v = (w.s - p[0]) / (q[0] - p[0]), u = v * v * (3 - 2 * v), m = 1 - Math.exp(-dt * 30), at = i => mix(p[i], q[i], u) * HANDW;
   arms.forEach((a, i) => {
-    const lead = i === w.lead; let x, y, open = false;
-    if (lead) { const u = s * s * (3 - 2 * s); x = gx + a.side * u * edge; y = gy - u * .035 + slack * .02; open = w.flat > .5; } // draws the string outwards
-    else { const u = busy ? clamp((s - .12) / .78, 0, 1) : 0, q = u * u * (3 - 2 * u); x = gx + a.side * (1 - q) * (edge + .06); y = gy + .012 + .03 * Math.sin(q * Math.PI); open = u < .9; }
-    if (gone) { x = gx + a.side * (edge + .1); y = gy - .06; open = true; }
-    a.x += (x - a.x) * m; a.y += (y - a.y) * m; a.roll += ((open && lead ? .55 : open ? -.12 : .06) - a.roll) * Math.min(1, dt * 16); a.shut.visible = !open; a.open.visible = open;
-    a.g.rotation.set(.12 - a.roll * .35 + Math.sin(t * 1.3 + i) * .012, a.side * (1.12 - a.roll * .25), a.side * (.02 + a.roll * .55), 'YXZ'); a.g.position.set(0, 0, 0); a.g.updateMatrixWorld();
-    HOLD.copy(open && lead ? PALM : PINCH); HOLD.x *= a.side; HOLD.applyMatrix4(a.g.matrixWorld); a.g.position.set(a.x - HOLD.x, a.y - HOLD.y + (slack ? Math.sin(t * 23) * .0012 * slack : 0), -z - HOLD.z); a.g.updateMatrixWorld();
-    a.g.visible = Math.abs(a.x - gx) < edge + .05;
+    const right = !i, c = right ? 4 : 1; let shape = p[c + 2], x = gx + at(c), y = gy + at(c + 1);
+    if (right) { x = mix(gx, x, w.busy); y = mix(gy + slack * .02, y, w.busy); if (w.busy < .3) shape = w.flat > .5 ? 'open' : 'shut'; } else { x = mix(gx - out, x, w.busy); y = mix(gy + .03, y, w.busy); if (w.busy < .5) shape = 'half'; }
+    if (gone) { x = gx + a.side * out; y = gy - .06; shape = 'half'; }
+    a.x += (x - a.x) * m; a.y += (y - a.y) * m; a.roll += ((shape === 'open' ? 1 : 0) - a.roll) * Math.min(1, dt * 16); for (const s in a.shapes) a.shapes[s].visible = s === shape;
+    a.g.rotation.set(.10 - a.roll * .2 + Math.sin(t * 1.3 + i) * .012, a.side * (1.24 - a.roll * .28), a.side * (.04 + a.roll * .27), 'YXZ'); a.g.position.set(0, 0, 0); a.g.updateMatrixWorld();
+    HOLD.copy(shape === 'open' ? PALM : PINCH); HOLD.x *= a.side; HOLD.applyMatrix4(a.g.matrixWorld); const far = z + (right ? 0 : .035 * w.busy); a.g.position.set(a.x - HOLD.x, a.y - HOLD.y + (slack ? Math.sin(t * 23) * .0012 * slack : 0), -far - HOLD.z); a.g.updateMatrixWorld(); a.g.visible = Math.abs(a.x - gx) < out - .01;
   });
-  const top = arms[w.lead]; GRIP.lerp(HOLD.set(top.x, top.y, -z), gone ? 1 : 1 - Math.exp(-dt * 60));
+  // the string stays in the middle; the hand that has it only bends it a little
+  const has = w.busy > .3 && w.s > .42 ? arms[1] : arms[0]; HOLD.set(mix(has.x, gx + (has.x - gx) * .3, w.busy), has.y, -z - .05 * w.busy); GRIP.lerp(HOLD, gone ? 1 : 1 - Math.exp(-dt * 40));
 }
 const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
