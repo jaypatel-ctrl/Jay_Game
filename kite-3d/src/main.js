@@ -90,7 +90,7 @@ const handU = { sun: { value: V(-.35, .75, .55).normalize() }, tone: { value: ne
   fragmentShader: 'uniform vec3 sun,tone;varying vec3 c,n,e;void main(){vec3 N=normalize(n);if(dot(N,e)<0.)N=-N;float l=dot(N,sun),k=.74+.16*smoothstep(-.35,.0,l)+.12*smoothstep(.15,.75,l);vec3 q=c*mix(vec3(.93,.80,.78),vec3(1.),smoothstep(-.4,.3,l))*k*1.06;gl_FragColor=vec4(q*tone,1.);}' }),
   inkMat = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*.0021*-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'void main(){gl_FragColor=vec4(.13,.06,.045,1.);}' });
 // The arm is drawn out past the elbow so that its end is never in the picture.
-function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 2.2 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const o = new THREE.Group(); o.add(new THREE.Mesh(g, inkMat), new THREE.Mesh(g, skinMat)); hands.add(o); return o; }
+function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 5 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const o = new THREE.Group(); o.add(new THREE.Mesh(g, inkMat), new THREE.Mesh(g, skinMat)); hands.add(o); return o; }
 // Two hands. Each has three shapes: closed, open flat, and half open to reach for the string; the left one is the right one in a mirror.
 const PINCH = V(-.03, .056, -.052), PALM = V(-.012, .02, -.07), arms = [1, -1].map(side => { const g = new THREE.Group(), shapes = { shut: hand(rp, rn, rc, ri), open: hand(op, on, oc, oi), half: hand(hp, hn, hc, hi) }; for (const s in shapes) { shapes[s].scale.x = side; g.add(shapes[s]); } hands.add(g); return { g, shapes, side, x: side * .5, y: -.2, roll: 0 }; });
 const work = { s: 0, seen: 0, rate: 0, busy: 0, flat: 0 }, GRIP = V(0, -.2, -.45); // GRIP: where the string is held
@@ -138,7 +138,7 @@ function place(dt, t) {
   if (idle) for (const a of arms) a.g.visible = false; tail.m.visible = loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
   if (idle || gone) return;
   // the kite, a little larger than life so it stays visible far away
-  setKite(mine, k, t); mine.rotateX(-.35 * nod); mine.updateMatrixWorld(); if (k.puff > .35 && puffWas <= .35) buzz(22); puffWas = k.puff; if (k.ten > .72 && tenWas < .3) sound.twang(); if (k.ten < .3 || k.ten > .72) tenWas = k.ten;
+  setKite(mine, k, t); mine.rotateX(-.16 * nod); mine.updateMatrixWorld(); if (k.puff > .35 && puffWas <= .35) buzz(22); puffWas = k.puff; if (k.ten > .72 && tenWas < .3) sound.twang(); if (k.ten < .3 || k.ten > .72) tenWas = k.ten;
   // the dor hangs lower when it is loose, and the wind bends it sideways
   A3.copy(GRIP); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), far = 1 / (1 + span / 220), near = 1.8 + 2.4 * (1 - far), sag = span * (.004 + .085 * Math.pow(1 - k.ten, 1.6)) * far, bow = span * .05 * (1 - k.ten) * k.windX * far; // near: more points close to the hand, where a long string bends most in the picture
   // every stroke sends a wave up the dor, and the kite nods when it arrives
@@ -209,11 +209,12 @@ async function setNight(on) { night = on; picture.t.value = await sky(on); crowd
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
 const at = e => turned === 90 ? [e.clientY, innerWidth - e.clientX] : turned === -90 ? [innerHeight - e.clientY, e.clientX] : turned ? [innerWidth - e.clientX, innerHeight - e.clientY] : [e.clientX, e.clientY];
-root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0, x }; });
+root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0, x, mx: 0, my: 0 }; state.input.lean = 0; });
 root.addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return; const [x, y] = at(e), dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0));
   if (dy > 0) { state.input.pull += dy / H; touch.y0 = Math.max(touch.y0, y - H * .05); if (touch.far > 14) done('pull', dy / H); } // moving down pulls straight away, and the finger's new place is the new start
-  if (touch.far > 14) { state.input.turn += (x - touch.x) / Math.min(W, H); if (Math.abs(x - touch.x0) > W * .08) done('tap', Math.abs(x - touch.x) / W * 5); } touch.x = x;
+  touch.mx = touch.mx * .85 + x - touch.x; touch.my = touch.my * .85 + dy; touch.x = x; // which way this swipe goes; a thumb never moves quite straight, so up to 25 degrees counts as straight
+  if (dy > 0 && touch.far > 14) { const s = Math.abs(touch.mx) / Math.max(1, touch.my); state.input.lean = s > .47 ? Math.sign(touch.mx) * Math.min(1.2, .3 + (s - .47) * 1.3) : 0; if (state.input.lean) done('tap', dy / H * 3); }
   touch.y = y; state.input.slack = clamp((touch.y0 - y - H * .035) / (H * .3), 0, 1);
 });
 const end = e => { if (!touch || e.pointerId !== touch.id) return; const [x] = at(e); if (e.type === 'pointerup' && touch.far < 14 && performance.now() - touch.t < 350) { if (!tryCatch(x, touch.y)) { state.input.tap = x < W / 2 ? -1 : 1; sound.flap(); done('tap', 1); } } touch = null; state.input.slack = 0; };
