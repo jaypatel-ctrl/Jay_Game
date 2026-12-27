@@ -27,13 +27,15 @@ def fist(grip):
     g=grip
     for z0,z1,ln,r in ((2.75,2.95,1.0,.92),(.95,1.0,1.08,.95),(-.95,-.95,1.0,.9),(-2.65,-2.75,.84,.78)):
         k=(1.6,3.5,z0); a=(.2-g*.2,3.5+2.9*ln,z1+.1); b=(-3.3-g*.7,3.5+2.7*ln-.3,z1); c=(-3.9-g*.5,3.5+.6*ln,z1-.05); d=(-2.7-g*.2,2.3,z1-.05)
+        if g<0: a=(1.1,3.5+2.9*ln,z1*1.12+.25); b=(-.6,3.5+4.9*ln,z1*1.16+.2); c=(-2.0,3.5+5.7*ln,z1*1.16+.1); d=(-3.1,3.5+5.9*ln,z1*1.14) # fingers let go of the string
         L.append([(k,r*1.12),(a,r*1.02),(b,r*.93),(c,r*.85),(d,r*.74)])
-    if g<.5: th=[((-.4,-3.0,2.0),1.6),((-3.0,.2,3.5),1.18),((-3.9,3.0,4.6),1.0),((-2.7,5.3,4.9),.78)]
+    if g<0: th=[((-.4,-3.0,2.0),1.6),((-3.2,-.2,3.4),1.18),((-4.8,2.4,4.7),1.0),((-5.0,4.9,5.3),.78)]
+    elif g<.5: th=[((-.4,-3.0,2.0),1.6),((-3.0,.2,3.5),1.18),((-3.9,3.0,4.6),1.0),((-2.7,5.3,4.9),.78)]
     else: th=[((-.4,-3.0,1.8),1.6),((-3.6,-.2,2.9),1.2),((-5.0,2.8,2.9),1.0),((-4.4,5.6,2.4),.8)]
     L.append(th); L.append([((.6,-3.6,.2),2.25),((.4,-7.4,-.5),2.15),((.6,-14,-1.6),2.7),((1.2,-24,-3.4),3.5)])
     return L,th
 out={}
-for name,g in (('right',0),('left',1)):
+for name,g in (('right',0),('open',-1)):
     L,th=fist(g); V,F,N=fuse(L,.2,5200,5); n0=len(V)
     bvh=BVHTree.FromPolygons([tuple(v) for v in V],[tuple(int(i) for i in f) for f in F]); rng=np.random.default_rng(1); D=rng.normal(size=(56,3)); D/=np.linalg.norm(D,axis=1)[:,None]; col=np.zeros((n0,3))
     skin=np.array([.80,.545,.40]); deep=np.array([.40,.20,.15]); red=np.array([.86,.50,.40])
@@ -44,7 +46,7 @@ for name,g in (('right',0),('left',1)):
             if c<=.05: continue
             tot+=c; h=bvh.ray_cast(Vector(V[i]+n*.06),Vector(d),3.2)
             if h[0] is not None: hit+=c*(1-h[3]/3.2*.6)
-        ao=max(0,1-hit/tot*1.15); p=V[i]
+        ao=max(0,1-hit/max(tot,.01)*1.15); p=V[i]
         kn=min(np.linalg.norm(p-np.array(q)) for q in [(1.9,3.6,2.9),(2.1,3.9,1.0),(2.0,3.6,-.95),(1.6,3.0,-2.6)]); warm=max(0,1-kn/2.2)*.55
         tip=min(np.linalg.norm(p-np.array(l[-1][0])) for l in L[5:10]); warm=max(warm,max(0,1-tip/1.8)*.5); c=skin*(1-warm)+red*warm; col[i]=deep*(1-ao)+c*ao
     parts=[(V,F,N,col)]

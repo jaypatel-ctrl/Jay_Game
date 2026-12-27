@@ -39,6 +39,7 @@ export class Sound {
       if (h === 'D') { this.tone(150, at, .22, 'sine', .55, 52); this.hit(at, .03, 900, .12); } if (h === 't') this.hit(at, .07, 2400, .22); if (h === 'k') { this.tone(340, at, .06, 'triangle', .16, 210); this.hit(at, .04, 3600, .12); }
     }
   }
+  draw(ten) { if (this.ctx) { const t = this.ctx.currentTime; this.hit(t, .13, 1500 + ten * 900, .3, this.out); this.tone(150 + ten * 60, t, .1, 'sine', .07, 90); } } // one stroke of the string through the fingers
   flap() { if (this.ctx) for (let i = 0; i < 4; i++) this.hit(this.ctx.currentTime + i * .045, .05, 1300 - i * 160, .5, this.out); }
   next() { this.song = (this.song + 1) % TUNES.length; this.beat = 0; return this.name; }
   mute() { this.off = !this.off; if (this.ctx) this.out.gain.setTargetAtTime(this.off ? 0 : 1, this.ctx.currentTime, .03); return this.off; }

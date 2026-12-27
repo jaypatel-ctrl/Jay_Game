@@ -4,17 +4,17 @@ export const MIN = 28, MAX = 2400, CUT = 10, STREAK = 15, CATCH = 5, LOST = -3, 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (dt, tau) => 1 - Math.exp(-dt / tau);
 export const gust = t => .62 + .2 * Math.sin(t * .31) + .12 * Math.sin(t * .83 + 1) + .06 * Math.sin(t * 2.1);
 export const newInput = () => ({ pull: 0, slack: 0, tap: 0, aim: null });
-export const newKite = home => ({ az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
+export const newKite = home => ({ az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, drawn: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
 
 export function fly(k, inp, home, dt, t, fighting) { // inp.pull: how much of the screen height was swiped down since the last step. inp.slack: 0 to 1
-  k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; const before = k.L, heavy = Math.pow(Math.max(1, k.L / 45), .28), empty = k.L <= MIN + .3;
+  k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; k.drawn += inp.pull; const before = k.L, heavy = Math.pow(Math.max(1, k.L / 45), .28), empty = k.L <= MIN + .3;
   if (k.up < 1) { // the kite climbs by itself, faster when you pull
     k.up = Math.min(1, k.up + dt * (inp.pull > 0 ? .5 : .13)); const u = k.up * k.up * (3 - 2 * k.up); k.el = mix(-4, 28, u); k.az = home + Math.sin(t * 2.2) * 5 * (1 - u) + k.windX * 6 * u; k.L = mix(12, 46, u); k.nose = Math.cos(t * 2.2) * .45 * (1 - u); k.ten = .8; if (inp.pull > 0) k.tug = 1;
   } else {
     k.safe -= dt; if (inp.tap) { k.nose += inp.tap * 1.15; k.ve -= 9 / heavy; k.va += inp.tap * 6 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
     if (inp.aim !== null) { const d = Math.atan2(Math.sin(inp.aim - k.nose), Math.cos(inp.aim - k.nose)); k.nose += clamp(d, -3 * dt, 3 * dt); k.sinceTap = 0; }
-    if (inp.pull > 0) { const p = Math.min(inp.pull, .5), f = p * (fighting ? 34 : 78) / heavy; k.va += Math.sin(k.nose) * f; k.ve += Math.cos(k.nose) * f; k.L -= p * (7 + k.L * .06); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
-    if (inp.slack > 0) k.L += inp.slack * (12 + k.L * .055) * (.7 + k.wind * .5) * dt;
+    if (inp.pull > 0) { const p = Math.min(inp.pull, .5), f = p * (fighting ? 34 : 78) / heavy; k.va += Math.sin(k.nose) * f; k.ve += Math.cos(k.nose) * f; k.L -= p * (7 + k.L * .085); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
+    if (inp.slack > 0) k.L += inp.slack * (20 + k.L * .15) * (.7 + k.wind * .5) * dt;
     k.L = clamp(k.L, MIN, MAX); k.ten += ((inp.slack > 0 ? .06 : .32 + k.wind * .35) - k.ten) * Math.min(1, dt * (inp.slack > 0 ? 4 : 1.8));
     const rest = 21 + k.wind * 12 - inp.slack * 9 - Math.min(9, k.L / 260); k.ve += (rest - k.el) * .42 * dt; k.va += (home * .95 + k.windX * 13 - k.az) * .16 * dt + Math.sin(t * 1.3 + home) * 2.2 * k.wind * dt;
     const drag = Math.exp(-(fighting ? 2.6 : 1.7) * dt); k.va *= drag; k.ve *= drag; k.az += k.va * dt; k.el += k.ve * dt;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; import nearPos from '../near_pos.bin'; import nearIdx from '../near_idx.bin'; import ROOFS from '../roofs.json';
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
-import lp from '../left_pos.bin'; import ln from '../left_nor.bin'; import lc from '../left_col.bin'; import li from '../left_idx.bin';
+import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
 import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -51,9 +51,9 @@ vec3 b=part<.5?vec3(.66,.44,.31):part<1.5?who.rgb:part<2.5?vec3(.2,.21,.27):vec3
 const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; { const g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.save(); g.translate((i % 4) * 256, (i >> 2) * 256); drawPattern(g, 256, PATTERNS[i]); g.restore(); } }
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.premultiplyAlpha = true; return t; };
 const paper = (map, tiles) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, sun: { value: SUN }, t: crowdU.t, dim: crowdU.dim }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: `${tiles ? 'attribute float kind;' : ''}uniform float t;uniform vec3 sun;varying vec2 v;varying float l;void main(){vec3 p=position;mat4 m=modelMatrix${tiles ? '*instanceMatrix' : ''};float f=t*9.+m[3][0];p.z-=.24*p.x*p.x+.05*p.y*p.y;p.z+=.035*sin(f+p.x*5.)*abs(p.x)+.03*sin(f*1.3+p.y*4.);
-v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3 n=normalize(mat3(m)*normalize(vec3(.48*p.x,.1*p.y,1.)));l=.80+.34*abs(dot(n,sun));gl_Position=projectionMatrix*viewMatrix*m*vec4(p,1.);}`,
-  fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;vec2 q=v*vec2(620.,90.);float fb=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),cr=abs(sin(v.x*41.+sin(v.y*17.)*2.6))*abs(sin(v.y*33.+sin(v.x*23.)*2.2));c.rgb*=.94+.05*fb+.06*cr;float g=dot(c.rgb,vec3(.3,.5,.2));c.rgb=mix(vec3(g),c.rgb,.9);gl_FragColor=vec4(min(c.rgb*l*mix(dim,vec3(1.),.35),vec3(c.a)),c.a);}' });
+  vertexShader: `${tiles ? 'attribute float kind;' : ''}uniform float t;uniform vec3 sun;varying vec2 v;varying float l,far;void main(){vec3 p=position;mat4 m=modelMatrix${tiles ? '*instanceMatrix' : ''};float f=t*9.+m[3][0];p.z-=.24*p.x*p.x+.05*p.y*p.y;p.z+=.035*sin(f+p.x*5.)*abs(p.x)+.03*sin(f*1.3+p.y*4.);
+v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3 n=normalize(mat3(m)*normalize(vec3(.48*p.x,.1*p.y,1.)));l=.80+.34*abs(dot(n,sun));far=1.-exp(-length(m[3].xyz)/4200.);gl_Position=projectionMatrix*viewMatrix*m*vec4(p,1.);}`,
+  fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l,far;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;vec2 q=v*vec2(620.,90.);float fb=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),cr=abs(sin(v.x*41.+sin(v.y*17.)*2.6))*abs(sin(v.y*33.+sin(v.x*23.)*2.2));c.rgb*=.94+.05*fb+.06*cr;float g=dot(c.rgb,vec3(.3,.5,.2));c.rgb=mix(vec3(g),c.rgb,.9);vec3 k=mix(c.rgb*l*mix(dim,vec3(1.),.35),vec3(.72,.76,.82)*dim*c.a,far);gl_FragColor=vec4(min(k,vec3(c.a)),c.a);}' });
 const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
 const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
 const OTHERS = 46, SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
@@ -95,17 +95,11 @@ if(skin>.5){float a=n3(vP*.8),b=n3(vP*2.6+7.),c=n3(vP*9.);diffuseColor.rgb*=vec3
   }; return m;
 }
 const soft = new THREE.HemisphereLight(0xdfeaff, 0xb08a6a, 1.75), strong = new THREE.DirectionalLight(0xffe2b8, 2.1); hands.add(soft); { const s = strong; s.position.copy(SUN); hands.add(s); }
-function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), v => v / 60000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, real('hand', { vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
-const right = hand(rp, rn, rc, ri), left = hand(lp, ln, lc, li), PINCH = V(-.03, .056, -.052), FALL = V(-.03, -.045, -.036);
-const reel = new THREE.Group(); let thread; { // turned wood and coloured manja
-  const wood = real('wood', { color: 0xc79a66, roughness: .5 }), dark = real('wood', { color: 0x83542e, roughness: .42 }), lathe = (p, m, y = 0) => { const q = new THREE.Mesh(new THREE.LatheGeometry(p.map(a => new THREE.Vector2(a[0], a[1])), 28), m); q.position.y = y; reel.add(q); return q; };
-  lathe([[0, -.085], [.010, -.085], [.013, -.078], [.010, -.066], [.0105, .05], [.015, .058], [.010, .066], [.010, .20], [.014, .21], [.0105, .22], [.011, .275], [.014, .283], [.010, .292], [0, .292]], wood);
-  const disc = [[.01, -.006], [.052, -.005], [.058, -.002], [.058, .003], [.05, .006], [.01, .007]]; lathe(disc, dark, .076); lathe(disc, dark, .19);
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); for (let i = 0; i < 128; i++) { g.fillStyle = ['#d8307a', '#e2588f', '#a81a55', '#ec7fae'][i * 7 % 4]; g.save(); g.translate(0, i * 2); g.transform(1, .05 * (i % 2 ? 1 : -1), 0, 1, 0, 0); g.fillRect(0, -2, 64, 2.4); g.restore(); } const tx = new THREE.CanvasTexture(c); tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = 6;
-  thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .104, 28, 1, true), new THREE.MeshLambertMaterial({ map: tx })); thread.position.y = .133; reel.add(thread);
-  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.0045, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf5c542 })); b.position.set(Math.cos(i * 1.047) * .04, .198, Math.sin(i * 1.047) * .04); reel.add(b); }
-}
-const axle = new THREE.Group(); axle.position.set(.03, 0, -.036); axle.add(reel); left.add(axle);
+// The sleeve is drawn out past the elbow so that its end is never in the picture.
+function hand(p, n, c, i) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(as(Int16Array, p), (v, i) => { v /= 60000; return i % 3 === 2 && v > .2 ? .2 + (v - .2) * 2.2 : v; }), 3)); g.setAttribute('normal', new THREE.BufferAttribute(as(Int8Array, n), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c), 3, true)); g.setIndex(new THREE.BufferAttribute(as(Uint16Array, i), 1)); const m = new THREE.Mesh(g, real('hand', { vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Group(); o.add(m); hands.add(o); return o; }
+// Two hands. Each has a closed and an open shape; the left one is the right one in a mirror.
+const PINCH = V(-.03, .056, -.052), PALM = V(-.012, .02, -.07), arms = [1, -1].map(side => { const shut = hand(rp, rn, rc, ri), open = hand(op, on, oc, oi), g = new THREE.Group(); g.add(shut, open); shut.scale.x = open.scale.x = side; hands.add(g); return { g, shut, open, side, x: side * .5, y: -.2, roll: 0 }; });
+const work = { lead: 0, s: 0, seen: 0, still: 9, flat: 0 }, GRIP = V(0, -.2, -.45); // GRIP: where the string is held
 
 // ---- the round ----
 // Rivals stand on the five open roofs. Before a round, `state` is only a kite that is not drawn.
@@ -113,24 +107,46 @@ const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az
 let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
 let yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
-function kiteSize(L) { return L * Math.tan(4 * DEG / Math.pow(Math.max(.6, L / 80), .36)); }
+function kiteSize(L) { return L * Math.tan(Math.max(.5, 5 / Math.pow(Math.max(.75, L / 46), .8)) * DEG); } // near it fills the hand, at two kilometres it is a speck
+let wide = 61; const zoom = L => 1 - .24 * clamp(Math.log(Math.max(1, L / 110)) / 3, 0, 1); // your eyes follow it into the distance
 function setKite(m, k, t) {
   m.position.copy(dirOf(k.az, k.el)).multiplyScalar(k.L); M4.lookAt(EYE, m.position, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromEuler(new THREE.Euler(-.3 - k.ten * .15 + (1 - k.ten) * .35, Math.sin(t * 2.3 + k.L) * .16 + k.va * .006, -k.nose + Math.sin(t * 3.1) * .05 * (1.3 - k.ten), 'ZXY')); m.quaternion.copy(Q).multiply(Q2); m.scale.setScalar(kiteSize(k.L)); m.updateMatrixWorld();
 }
+// Hand over hand, as real flyers do: one hand takes the string in the middle and draws it out to its own side, while the other comes in from the edge to take it next.
+// Holding still, only the right hand is there. Giving dheel, it opens and the string runs over the palm.
+const HOLD = V(0, 0, 0);
+function moveHands(dt, t, k, input, gone) {
+  const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, edge = Math.min(.36, hy * handCam.aspect + .1), gx = (k.az * DEG - yaw) * .16 + (tall ? .01 : .02), gy = -hy * (tall ? .47 : .4); w.seen = k.drawn;
+  if (d > 0) { w.s += d * 2.6; w.still = 0; } else { w.still += dt; if (w.still > .1) w.s = w.lead ? w.s + dt * 4.5 : Math.max(0, w.s - dt * 3); } // the right hand always ends up holding it
+  if (w.s >= 1) { w.lead = 1 - w.lead; w.s = 0; if (d > 0) { sound.draw(k.ten); buzz(9); } }
+  w.flat += ((slack > .06 && !w.lead ? 1 : 0) - w.flat) * Math.min(1, dt * 14); const m = 1 - Math.exp(-dt * 26), s = w.s, busy = w.lead || s > .02 || d > 0;
+  arms.forEach((a, i) => {
+    const lead = i === w.lead; let x, y, open = false;
+    if (lead) { const u = s * s * (3 - 2 * s); x = gx + a.side * u * edge; y = gy - u * .035 + slack * .02; open = w.flat > .5; } // draws the string outwards
+    else { const u = busy ? clamp((s - .12) / .78, 0, 1) : 0, q = u * u * (3 - 2 * u); x = gx + a.side * (1 - q) * (edge + .06); y = gy + .012 + .03 * Math.sin(q * Math.PI); open = u < .9; }
+    if (gone) { x = gx + a.side * (edge + .1); y = gy - .06; open = true; }
+    a.x += (x - a.x) * m; a.y += (y - a.y) * m; a.roll += ((open && lead ? .55 : open ? -.12 : .06) - a.roll) * Math.min(1, dt * 16); a.shut.visible = !open; a.open.visible = open;
+    a.g.rotation.set(.12 - a.roll * .35 + Math.sin(t * 1.3 + i) * .012, a.side * (1.12 - a.roll * .25), a.side * (.02 + a.roll * .55), 'YXZ'); a.g.position.set(0, 0, 0); a.g.updateMatrixWorld();
+    HOLD.copy(open && lead ? PALM : PINCH); HOLD.x *= a.side; HOLD.applyMatrix4(a.g.matrixWorld); a.g.position.set(a.x - HOLD.x, a.y - HOLD.y + (slack ? Math.sin(t * 23) * .0012 * slack : 0), -z - HOLD.z); a.g.updateMatrixWorld();
+    a.g.visible = Math.abs(a.x - gx) < edge + .05;
+  });
+  const top = arms[w.lead]; GRIP.lerp(HOLD.set(top.x, top.y, -z), gone ? 1 : 1 - Math.exp(-dt * 60));
+}
+const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
   const k = state.k, input = state.input, e = 1 - Math.exp(-2.6 * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : k.az * .86, tp = idle ? 3 + Math.sin(t * .13) * 3 : 3 + (k.el - 8) * .62; yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch, -yaw, Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
-  // hands sway, pull down with a kheench, and rise when the dor runs out
-  const run = clamp(k.rate / 60, 0, 1) * .5 + input.slack * .5, sx = (k.az * DEG - yaw) * .16; right.position.set(.105 + sx + Math.sin(t * 1.1) * .003, -.125 - k.tug * .085 + run * .035 + Math.sin(t * 1.9) * .003, -.46 + k.tug * .05); right.rotation.set(.18 + k.tug * .45 - run * .15, .22 - sx, -.1 - sx * 2);
-  left.position.set(-.235 + Math.sin(t * .9) * .003, -.205 + k.tug * .02 + Math.sin(t * 1.6 + 1) * .003, -.47); left.rotation.set(.35, -.12, -1.0 - k.tug * .06); spin += clamp(gone ? 0 : k.rate * .5, -22, 30) * dt; reel.rotation.y = spin; const r = .046 - .024 * Math.sqrt(k.L / MAX); thread.scale.set(r, 1, r);
-  right.visible = left.visible = !idle; loop.m.visible = dor.m.visible = mine.visible = !idle && !gone; hands.updateMatrixWorld();
+  const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
+  moveHands(dt, t, k, input, gone);
+  if (idle) for (const a of arms) a.g.visible = false; loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
   if (idle || gone) return;
   // the kite, a little larger than life so it stays visible far away
   setKite(mine, k, t);
   // the dor hangs lower when it is loose, and the wind bends it sideways
-  A3.copy(PINCH); right.localToWorld(A3); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), sag = Math.min(span * (.008 + .085 * Math.pow(1 - k.ten, 1.6)), 190), bow = span * .05 * (1 - k.ten) * k.windX;
-  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, 1.8), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + Math.sin(t * 13 + u * 9) * span * .0009 * k.ten * h; } dor.draw(cam.position, u => mix(.00125, .00075, Math.min(1, u * 3)));
-  const a = right.localToWorld(FALL.clone()), b = axle.localToWorld(V(.0, .133, thread.scale.x)), hang = .055 + .03 * run - .03 * k.tug; for (let i = 0; i <= loop.n; i++) { const u = i / loop.n, p = loop.pts[i].lerpVectors(a, b, u); p.y -= hang * 4 * u * (1 - u); } loop.draw(EYE, () => .0013);
+  A3.copy(GRIP); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), far = 1 / (1 + span / 220), near = 1.8 + 2.4 * (1 - far), sag = span * (.004 + .085 * Math.pow(1 - k.ten, 1.6)) * far, bow = span * .05 * (1 - k.ten) * k.windX * far; // near: more points close to the hand, where a long string bends most in the picture
+  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + (Math.sin(t * 13 + u * 9) * .0009 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * Math.min(span, 260) * h; } dor.draw(cam.position, u => mix(.00125, .0006, Math.min(1, u * 3)));
+  // under the hand the string falls to the terrace: straight while it is pulled, loose and curling when it runs
+  const by = -Math.tan(handCam.fov * DEG / 2) * -GRIP.z * 1.1; for (let i = 0; i <= loop.n; i++) { const u = i / loop.n, p = loop.pts[i]; p.set(GRIP.x * (1 - u * .8), mix(GRIP.y, by, u), GRIP.z + .02 * u); p.x += Math.sin(u * 9 - t * (3 + input.slack * 14)) * (.002 + .010 * Math.max(input.slack, 1 - k.ten)) * Math.sin(u * 2.6); } loop.draw(EYE, () => .001);
 }
 
 // ---- the rivals: kite, dor and name ----
@@ -152,13 +168,13 @@ function placeRivals(t) {
   });
 }
 // cut kites, floating down
-const drops = Array.from({ length: 5 }, () => ({ kite: bigKite(6), dor: new Ribbon(10, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
+const drops = Array.from({ length: 5 }, () => ({ kite: bigKite(6), dor: new Ribbon(40, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
 drops.forEach(d => { d.ring = document.createElement('div'); d.ring.className = 'catch'; d.ring.hidden = true; $('hud').prepend(d.ring); });
 const onScreen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, ok: q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 }; };
 function placeDrops(dt, t) {
   drops.forEach((d, i) => {
     const f = match?.falling[i]; d.kite.visible = d.dor.m.visible = !!f; if (!f) { d.ring.hidden = true; return; } d.kite.material = papers[f.kite];
-    setKite(d.kite, { az: f.az, el: f.el, L: f.L, ten: .1, va: 0, nose: f.nose + Math.sin(f.age * 1.9) * 1.1 }, t); const s = kiteSize(f.L), o = d.kite.position; for (let j = 0; j <= 10; j++) d.dor.pts[j].set(o.x - f.va * j * s * .03 + Math.sin(j * .8 - t * 3) * j * s * .05, o.y - j * s * .42, o.z); d.dor.draw(cam.position, () => .0008);
+    setKite(d.kite, { az: f.az, el: f.el, L: f.L, ten: .1, va: 0, nose: f.nose + Math.sin(f.age * 1.9) * 1.1 }, t); const s = kiteSize(f.L), o = d.kite.position; for (let j = 0; j <= 40; j++) { const c = j * .52 - t * 2.4, w = Math.min(j, 14) * s * .045; d.dor.pts[j].set(o.x - f.va * j * s * .012 + Math.sin(c) * w, o.y - j * s * .13 + Math.cos(c) * w * .9, o.z); } // cut string curls d.dor.draw(cam.position, () => .0008);
     const q = onScreen(o); d.ring.hidden = !q.ok || f.owner === match.me; d.ring.style.transform = `translate(${q.x}px,${q.y}px)`;
   });
 }
@@ -167,10 +183,10 @@ function tryCatch(x, y) { // a tap on a falling kite
 }
 
 // ---- night: tukkal on the dor, lamps and fireworks in the sky ----
-const GLOW = 130; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,190,90,.75)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#ff9a3c'); b.addColorStop(1, '#fff2b8'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
+const GLOW = 210; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,150,60,.55)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#e2561a'); b.addColorStop(.6, '#ff9a42'); b.addColorStop(1, '#ffe0a0'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
 const pointMat = (map, more) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size;attribute vec3 tint;varying vec3 c;void main(){c=tint;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_PointSize=size;}', fragmentShader: map ? 'uniform sampler2D map;varying vec3 c;void main(){vec4 q=texture2D(map,gl_PointCoord);gl_FragColor=vec4(q.rgb*c*q.a,q.a);}' : 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c*smoothstep(.5,.0,d),1.);}' });
 function cloud(n, map) { const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['tint', 3], ['size', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s)); const m = new THREE.Points(g, pointMat(map)); m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, n, i: 0, put(p, r, gr, b, s) { if (this.i >= n) return; g.attributes.position.setXYZ(this.i, p.x, p.y, p.z); g.attributes.tint.setXYZ(this.i, r, gr, b); g.attributes.size.setX(this.i++, s); }, done() { g.setDrawRange(0, this.i); this.i = 0; for (const k in g.attributes) g.attributes[k].needsUpdate = true; } }; }
-const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 26 }, () => ({ az: Math.random() * 130 - 65, el: Math.random() * 50, d: 90 + Math.random() * 400, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
+const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 80 }, () => ({ az: Math.random() * 150 - 75, el: Math.random() ** 1.5 * 52, d: 130 + Math.random() ** .6 * 1100, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
 function nightLife(dt, t) {
   lamps.m.visible = stars.m.visible = night; if (!night) return; const px = H * scale / 390;
   for (const w of wish) { w.el += w.v * dt; if (w.el > 52) w.el = -4; lamps.put(dirOf(w.az + Math.sin(t * .2 + w.ph) * 2, w.el).multiplyScalar(w.d), 1, .9, .8, px * (9 + 1500 / w.d)); }
@@ -179,7 +195,7 @@ function nightLife(dt, t) {
   for (const s of shells) { s.age += dt; for (const v of s.v) { v[3] += v[0] * dt; v[4] += v[1] * dt; v[1] -= 3.2 * dt; stars.put(dirOf(s.az + v[3], s.el + v[4]).multiplyScalar(900), ...s.c.map(q => q * Math.max(0, 1 - s.age / 1.7)), px * 5); } } shells = shells.filter(s => s.age < 1.7); stars.done();
 }
 function burst(az, el) { const c = [[1, .3, .25], [1, .8, .25], [.35, 1, .5], [.4, .7, 1], [1, .45, .8]][Math.random() * 5 | 0], v = []; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.3, s = 2 + Math.random() * 6; v.push([Math.cos(a) * s, Math.sin(a) * s + 1.5, 0, 0, 0]); } shells.push({ az, el, c, v, age: 0 }); sound.boom(); }
-async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); soft.intensity = on ? .8 : 1.75; soft.color.set(on ? 0x9fb0ff : 0xdfeaff); strong.intensity = on ? .55 : 2.1; strong.color.set(on ? 0xffc78a : 0xffe2b8); dors.material.opacity = on ? .16 : .3; }
+async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); soft.intensity = on ? 1.1 : 1.75; soft.color.set(on ? 0xc4b8e0 : 0xdfeaff); strong.intensity = on ? 1.5 : 2.1; strong.color.set(on ? 0xffc78a : 0xffe2b8); dors.material.opacity = on ? .16 : .3; }
 
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
@@ -208,7 +224,7 @@ function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
     crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.l.k.az, e.l.k.el);
-    if (e.w === me) pop('કાયપો છે!', `${e.l.name} નો પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${e.l.name} નો પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
+    if (e.w === me || e.l === me) buzz(e.w === me ? 70 : [90, 50, 160]); if (e.w === me) pop('કાયપો છે!', `${e.l.name} નો પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${e.l.name} નો પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
     if (e.l !== me) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } else note(`${e.p.name} એ કપાયેલો પતંગ પકડ્યો`); }
   else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'free' && e.a === me) note('પેચ છૂટ્યો'); else if (e.type === 'end') finish(e.rank);
@@ -236,7 +252,7 @@ const sound = new Sound(); let scale = Math.min(devicePixelRatio || 1, 2);
 function size() {
   const side = Math.abs(turned) === 90, w = innerWidth, h = innerHeight; W = side ? h : w; H = side ? w : h; root.style.width = W + 'px'; root.style.height = H + 'px'; root.classList.toggle('tall', H > W);
   root.style.transform = turned === 90 ? `translateX(${w}px) rotate(90deg)` : turned === -90 ? `translateY(${h}px) rotate(-90deg)` : turned ? `translate(${w}px,${h}px) rotate(180deg)` : '';
-  renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = W / H > 1.5 ? 61 : W > H ? 68 : 80; c.updateProjectionMatrix(); }
+  renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = wide = W / H > 1.5 ? 61 : W > H ? 68 : 80; c.updateProjectionMatrix(); }
 }
 addEventListener('resize', size); size();
 // The picture always stands upright, whichever way the phone is held, also when the phone's own rotation is locked: gravity tells which side of the page is up.
@@ -270,7 +286,7 @@ let last = 0, slowT = 0, frames = 0, risen = false, hudT = 0;
 function step(dt, t) {
   crowdU.t.value = t; crowdU.joy.value = Math.max(0, crowdU.joy.value - dt * .3);
   if (state.on) {
-    if (state.input.slack > .15) done('slack', dt); match.step(dt); if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state)); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
+    if (state.input.slack > .15) done('slack', dt); match.step(dt); if (match.fightOf(state) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state)); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) happen(e);
   }
   place(dt, t); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
