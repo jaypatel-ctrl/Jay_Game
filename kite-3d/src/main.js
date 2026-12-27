@@ -100,7 +100,7 @@ const work = { s: 0, seen: 0, rate: 0, busy: 0, flat: 0 }, GRIP = V(0, -.2, -.45
 const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, p: V(r.x, r.h - 17.3, -r.y) }; });
 let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
-let trail = -.7, yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
+let roll = 0, edgeAz = 58, yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
 function kiteSize(L) { return L * Math.tan(Math.max(.5, 5 / Math.pow(Math.max(.75, L / 46), .8)) * DEG); } // near it fills the hand, at two kilometres it is a speck
 let wide = 61; const zoom = L => 1 - .24 * clamp(Math.log(Math.max(1, L / 110)) / 3, 0, 1); // your eyes follow it into the distance
 function setKite(m, k, t) {
@@ -128,22 +128,30 @@ function moveHands(dt, t, k, input, gone) {
   // the string stays in the middle; the hand that has it only bends it a little
   const has = w.busy > .3 && w.s > .42 ? arms[1] : arms[0]; HOLD.set(mix(has.x, gx + (has.x - gx) * .3, w.busy), has.y, -z - .05 * w.busy); GRIP.lerp(HOLD, gone ? 1 : 1 - Math.exp(-dt * 40));
 }
+let waves = [], waveT = 0, waveSide = 1, tugWas = 0, nod = 0, puffWas = 0, tenWas = .5; const UP = V(0, 1, 0), THREAD = .42; let chain = []; // THREAD: degrees between two points of the thread
 const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
-  const k = state.k, input = state.input, e = 1 - Math.exp(-2.6 * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : k.az * .88, tp = idle ? 3 + Math.sin(t * .13) * 3 : look(k.el); yaw += (ty * DEG - yaw) * e; pitch += (tp * DEG - pitch) * e;
-  lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch, -yaw, Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
+  const k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(k.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : look(k.el); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
+  lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch + k.tug * .008 * Math.sin(t * 31), -yaw, -roll + Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
   const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
   if (idle) for (const a of arms) a.g.visible = false; tail.m.visible = loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
   if (idle || gone) return;
   // the kite, a little larger than life so it stays visible far away
-  setKite(mine, k, t);
+  setKite(mine, k, t); mine.rotateX(-.35 * nod); mine.updateMatrixWorld(); if (k.puff > .35 && puffWas <= .35) buzz(22); puffWas = k.puff; if (k.ten > .72 && tenWas < .3) sound.twang(); if (k.ten < .3 || k.ten > .72) tenWas = k.ten;
   // the dor hangs lower when it is loose, and the wind bends it sideways
   A3.copy(GRIP); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), far = 1 / (1 + span / 220), near = 1.8 + 2.4 * (1 - far), sag = span * (.004 + .085 * Math.pow(1 - k.ten, 1.6)) * far, bow = span * .05 * (1 - k.ten) * k.windX * far; // near: more points close to the hand, where a long string bends most in the picture
-  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h + (Math.sin(t * 13 + u * 9) * .0009 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * Math.min(span, 260) * h; } dor.draw(cam.position, u => mix(.00125, .0006, Math.min(1, u * 3))); if (match && k.up >= 1) match.line = dor.pts.filter((_, i) => i % 4 === 0).map(angles);
-  // a loose thread trails from the kite and swings after it
-  const s = kiteSize(k.L), long = Math.max(s * 2.2, k.L * .085), side = -(k.windX >= 0 ? 1 : -1) * .75 - clamp(k.va * .03, -.8, .8); mine.localToWorld(W0.set(0, -1.05, 0)); trail += (side - trail) * Math.min(1, dt * 1.6);
-  for (let i = 0; i <= tail.n; i++) { const u = i / tail.n, a = u * 7.5 - t * 3.2, c = Math.cos(k.az * DEG), q = Math.sin(k.az * DEG), x = (trail * u + Math.sin(a * .6) * .08 * u) * long, y = (-u * .45 + Math.sin(a) * .17 * Math.sqrt(u) + .12 * u * u) * long; tail.pts[i].set(W0.x + x * c, W0.y + y, W0.z + x * q); } tail.draw(cam.position, () => .0008);
+  // every stroke sends a wave up the dor, and the kite nods when it arrives
+  if (k.tug > .35 && k.tug > tugWas && waveT <= 0) { waves.push({ at: 0, a: .02 * (.4 + k.tug) * (waveSide = -waveSide) }); waveT = .2; } tugWas = k.tug; waveT -= dt; for (const w of waves) w.at += dt / (.16 + span / 1500); if (waves.length && waves[0].at > 1.1) { waves.shift(); nod = 1; } nod = Math.max(0, nod - dt * 4); const across = tmp.clone().sub(A3).cross(UP).normalize();
+  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h; const reach = p.distanceTo(cam.position), sway = (Math.sin(u * 15 - t * (4 + input.slack * 9)) * .012 * k.loose + Math.sin(t * 13 + u * 9) * .0012 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * h, hump = waves.reduce((q, w) => q + w.a * Math.exp(-(((i / dor.n - w.at) * 9) ** 2)), 0) * Math.sqrt(h); p.addScaledVector(across, (sway + hump) * reach); p.y += hump * .35 * reach; } dor.draw(cam.position, u => mix(.00125, .0006, Math.min(1, u * 3))); if (match && k.up >= 1) match.line = dor.pts.filter((_, i) => i % 4 === 0).map(angles);
+  // a loose thread trails from the kite: a chain that remembers its motion, so it curls and loops when the kite dips
+  mine.localToWorld(W0.set(0, -1.05, 0)); const [ha, he] = angles(W0); if (!chain.length || Math.abs(chain[0].x - ha) + Math.abs(chain[0].y - he) > 12) chain = Array.from({ length: tail.n + 1 }, (_, i) => ({ x: ha - i * .3, y: he - i * .3, u: ha - i * .3, v: he - i * .3 }));
+  for (let left = Math.min(dt, .05); left > .0001; left -= 1 / 60) {
+    const h = Math.min(left, 1 / 60), keep = Math.exp(-1.5 * h), blow = -(k.windX >= 0 ? 1 : -1) * (3.5 + 6 * k.wind);
+    chain.forEach((c, i) => { if (!i) return; const vx = (c.x - c.u) * keep, vy = (c.y - c.v) * keep; c.u = c.x; c.v = c.y; c.x += vx + (blow + Math.sin(t * 1.9 + i * .42) * 7) * h * h; c.y += vy + (-3.4 + Math.sin(t * 1.3 + i * .55 + 2) * 7) * h * h; });
+    for (let n = 0; n < 6; n++) { chain[0].x = ha; chain[0].y = he; for (let i = 1; i < chain.length; i++) { const a = chain[i - 1], b = chain[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .001, q = (d - THREAD) / d * (i > 1 ? .5 : 1); b.x -= dx * q; b.y -= dy * q; if (i > 1) { a.x += dx * q; a.y += dy * q; } } }
+  }
+  chain.forEach((c, i) => tail.pts[i].copy(dirOf(c.x, c.y)).multiplyScalar(k.L)); tail.draw(cam.position, () => .0008);
   // under the hand the string falls to the terrace: straight while it is pulled, loose and curling when it runs
   const by = -Math.tan(handCam.fov * DEG / 2) * -GRIP.z * 1.1; for (let i = 0; i <= loop.n; i++) { const u = i / loop.n, p = loop.pts[i]; p.set(GRIP.x * (1 - u * .8), mix(GRIP.y, by, u), GRIP.z + .02 * u); p.x += Math.sin(u * 9 - t * (3 + input.slack * 14)) * (.002 + .010 * Math.max(input.slack, 1 - k.ten)) * Math.sin(u * 2.6); } loop.draw(EYE, () => .001);
 }
@@ -201,10 +209,11 @@ async function setNight(on) { night = on; picture.t.value = await sky(on); crowd
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
 const at = e => turned === 90 ? [e.clientY, innerWidth - e.clientX] : turned === -90 ? [innerHeight - e.clientY, e.clientX] : turned ? [innerWidth - e.clientX, innerHeight - e.clientY] : [e.clientX, e.clientY];
-root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0 }; });
+root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.closest('button,.card')) return; const [x, y] = at(e); try { root.setPointerCapture(e.pointerId); } catch {} touch = { id: e.pointerId, x0: x, y, y0: y, t: performance.now(), far: 0, x }; });
 root.addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return; const [x, y] = at(e), dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0));
   if (dy > 0) { state.input.pull += dy / H; touch.y0 = Math.max(touch.y0, y - H * .05); if (touch.far > 14) done('pull', dy / H); } // moving down pulls straight away, and the finger's new place is the new start
+  if (touch.far > 14) { state.input.turn += (x - touch.x) / Math.min(W, H); if (Math.abs(x - touch.x0) > W * .08) done('tap', Math.abs(x - touch.x) / W * 5); } touch.x = x;
   touch.y = y; state.input.slack = clamp((touch.y0 - y - H * .035) / (H * .3), 0, 1);
 });
 const end = e => { if (!touch || e.pointerId !== touch.id) return; const [x] = at(e); if (e.type === 'pointerup' && touch.far < 14 && performance.now() - touch.t < 350) { if (!tryCatch(x, touch.y)) { state.input.tap = x < W / 2 ? -1 : 1; sound.flap(); done('tap', 1); } } touch = null; state.input.slack = 0; };
@@ -213,19 +222,19 @@ addEventListener('keydown', e => { if (!state.on) return; if (e.key === 'ArrowDo
 addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 
 // ---- three short lessons, only until you have done them once ----
-const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['tap', '👈 ડાબે કે જમણે 👉 ટેપ કરો = <b>પતંગ વળે</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0;
+const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['tap', '↙ ત્રાંસું ખેંચો ↘ કે બાજુ પર ટેપ કરો = <b>પતંગ વળે</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0;
 function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
 function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('તમારી દોરી બીજાની દોરી પર લઈ જાઓ = <b>પેચ</b>', 7); } }
 function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
 
 // ---- what happened in the round ----
-function pop(big, small = '', kind = '') { const p = $('pop'); p.hidden = true; void p.offsetWidth; p.className = kind; $('big').textContent = big; $('small').textContent = small; p.hidden = false; clearTimeout(pop.t); pop.t = setTimeout(() => p.hidden = true, 2600); }
+function pop(big, small = '', kind = '') { const p = $('pop'); p.hidden = true; void p.offsetWidth; p.className = kind; $('small').hidden = !small; $('big').textContent = big; $('small').textContent = small; p.hidden = false; clearTimeout(pop.t); pop.t = setTimeout(() => p.hidden = true, kind.includes('little') ? 1300 : 2600); }
 function note(s) { const d = document.createElement('div'); d.textContent = s; $('notes').prepend(d); while ($('notes').children.length > 2) $('notes').lastChild.remove(); setTimeout(() => d.remove(), 4000); }
 function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
     crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(...(e.x ? e.x.k : [e.l.k.az, e.l.k.el])); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
-    if (e.l === me) buzz([90, 50, 160]); if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${who} પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
+    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે! +૧૦', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; } else note(`${e.w.name}: કાયપો છે! ${who} પતંગ કપાયો` + (e.bonus ? ' (સળંગ ત્રણ)' : ''));
     if (e.l !== me) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } else note(`${e.p.name} એ કપાયેલો પતંગ પકડ્યો`); }
   else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'touch') { sound.zing(); buzz(30); } else if (e.type === 'free' && e.a === me) note('પેચ છૂટ્યો'); else if (e.type === 'end') finish(e.rank);
@@ -238,7 +247,7 @@ function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = k.windX > 0 ? '→' : '←'; $('clock').textContent = '⏱ ' + gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
   const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; board();
   $('again').hidden = !wait; if (wait) $('again').textContent = 'નવો પતંગ ' + gu(Math.ceil(state.wait)) + ' સેકન્ડમાં';
-  const x = match.rub?.x; $('pech').hidden = !f && !x; if (f || x) $('tip').hidden = true; else if (tipT > 0) $('tip').hidden = false; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
+  const x = match.rub?.x; $('pech').hidden = !f && !x; if ((f || x) && lesson > 2) $('tip').hidden = true; else if (tipT > 0) $('tip').hidden = false; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
@@ -252,7 +261,7 @@ const sound = new Sound(); let scale = Math.min(devicePixelRatio || 1, 2);
 function size() {
   const side = Math.abs(turned) === 90, w = innerWidth, h = innerHeight; W = side ? h : w; H = side ? w : h; root.style.width = W + 'px'; root.style.height = H + 'px'; root.classList.toggle('tall', H > W);
   root.style.transform = turned === 90 ? `translateX(${w}px) rotate(90deg)` : turned === -90 ? `translateY(${h}px) rotate(-90deg)` : turned ? `translate(${w}px,${h}px) rotate(180deg)` : '';
-  renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = wide = W / H > 1.5 ? 61 : W > H ? 68 : 80; c.updateProjectionMatrix(); }
+  edgeAz = H > W ? 60 : 44; renderer.setPixelRatio(scale); renderer.setSize(W, H); for (const c of [cam, handCam]) { c.aspect = W / H; c.fov = wide = W / H > 1.5 ? 61 : W > H ? 68 : 80; c.updateProjectionMatrix(); }
 }
 addEventListener('resize', size); size();
 // The picture always stands upright, whichever way the phone is held, also when the phone's own rotation is locked: gravity tells which side of the page is up.

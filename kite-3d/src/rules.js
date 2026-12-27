@@ -1,26 +1,32 @@
 // The rules, without any drawing, so they can be tested alone and used by online rooms later.
 // Directions are degrees as seen from the first player's terrace: az right, el up. L is the length of the dor in metres.
 export const MIN = 28, MAX = 2400, CUT = 10, STREAK = 15, CATCH = 5, LOST = -3, NEW_KITE = 5, FALL = 12, SAFE = 3, SIDE = 58;
-export const look = el => el * .45 - 4 + Math.max(0, el - 34) * .6; // how high the player looks, from how high the kite is
+export const look = el => mix(-4, 28, (v => v * v * (3 - 2 * v) * .35 + v * .65)(clamp((el - 6) / 38, 0, 1))) + Math.max(0, el - 44) * .5; // how high the player looks: the kite stays in the upper part of the picture and the city sinks below as it climbs
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (dt, tau) => 1 - Math.exp(-dt / tau);
-export const gust = t => .62 + .2 * Math.sin(t * .31) + .12 * Math.sin(t * .83 + 1) + .06 * Math.sin(t * 2.1);
-export const newInput = () => ({ pull: 0, slack: 0, tap: 0, aim: null });
-export const newKite = home => ({ az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, drawn: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
+export const puff = t => Math.pow(Math.max(0, Math.sin(t * .61 + 2 * Math.sin(t * .23))), 7); // a short strong push of wind, every six seconds or so
+export const gust = t => .55 + .35 * puff(t) + .2 * Math.sin(t * .31) + .12 * Math.sin(t * .83 + 1) + .06 * Math.sin(t * 2.1);
+export const newInput = () => ({ pull: 0, slack: 0, tap: 0, turn: 0, aim: null });
+export const newKite = home => ({ az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, drawn: 0, run: 0, puff: 0, loose: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
 
 export function fly(k, inp, home, dt, t, fighting) { // inp.pull: how much of the screen height was swiped down since the last step. inp.slack: 0 to 1
   k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; k.drawn += inp.pull; const before = k.L, heavy = Math.pow(Math.max(1, k.L / 45), .28), empty = k.L <= MIN + .3;
   if (k.up < 1) { // the kite climbs by itself, faster when you pull
     k.up = Math.min(1, k.up + dt * (inp.pull > 0 ? .5 : .13)); const u = k.up * k.up * (3 - 2 * k.up); k.el = mix(-4, 28, u); k.az = home + Math.sin(t * 2.2) * 5 * (1 - u) + k.windX * 6 * u; k.L = mix(12, 46, u); k.nose = Math.cos(t * 2.2) * .45 * (1 - u); k.ten = .8; if (inp.pull > 0) k.tug = 1;
   } else {
-    k.safe -= dt; if (inp.tap) { k.nose += inp.tap * 1.15; k.ve -= 9 / heavy; k.va += inp.tap * 6 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
+    // A fighter kite goes where its nose points when the dor is pulled, and only then. On a loose dor it sways and turns, so the moment of the pull decides where it darts.
+    k.safe -= dt; k.puff = puff(t); if (inp.tap) { k.nose += inp.tap * 1.15; k.ve -= 7 / heavy; k.va += inp.tap * 7 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
+    if (inp.turn) { const to = k.nose + clamp(inp.turn * 3, -.3, .3); if (Math.abs(to) < 2.3 || Math.abs(to) < Math.abs(k.nose)) k.nose = to; k.sinceTap = Math.min(k.sinceTap, .4); } // a slanting pull leans the kite over
     if (inp.aim !== null) { const d = Math.atan2(Math.sin(inp.aim - k.nose), Math.cos(inp.aim - k.nose)); k.nose += clamp(d, -3 * dt, 3 * dt); k.sinceTap = 0; }
-    if (inp.pull > 0) { const p = Math.min(inp.pull, .5), f = p * (fighting ? 34 : 78) / heavy; k.va += Math.sin(k.nose) * f; k.ve += Math.cos(k.nose) * f; k.L -= p * (7 + k.L * .13); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
+    k.run += Math.min(inp.pull, .5); const p = k.run * (1 - Math.exp(-dt / (.05 + k.L / 6000))); k.run -= p; // the pull runs up the dor and reaches a far kite a little later
+    if (p > 0) { const f = p * (fighting ? 58 : 92) / heavy * (.8 + k.wind * .4); k.va += Math.sin(k.nose) * f; k.ve += Math.cos(k.nose) * f; k.L -= p * (7 + k.L * .13); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
     if (inp.slack > 0) k.L += inp.slack * (20 + k.L * .15) * (.7 + k.wind * .5) * dt;
-    k.L = clamp(k.L, MIN, MAX); k.ten += ((inp.slack > 0 ? .06 : .32 + k.wind * .35) - k.ten) * Math.min(1, dt * (inp.slack > 0 ? 4 : 1.8));
-    const rest = 21 + k.wind * 12 - inp.slack * 9 - Math.min(9, k.L / 260); k.ve += (rest - k.el) * .42 * dt; k.va += (home * .95 + k.windX * 13 - k.az) * .16 * dt + Math.sin(t * 1.3 + home) * 2.2 * k.wind * dt;
-    const drag = Math.exp(-(fighting ? 2.6 : 1.7) * dt); k.va *= drag; k.ve *= drag; k.az += k.va * dt; k.el += k.ve * dt;
-    if (k.az < -SIDE || k.az > SIDE) { k.az = clamp(k.az, -SIDE, SIDE); k.va *= -.3; } if (k.el < 5 || k.el > 54) { k.el = clamp(k.el, 5, 54); k.ve *= -.2; }
-    k.nose = Math.atan2(Math.sin(k.nose), Math.cos(k.nose)); if (k.sinceTap > 1.1) k.nose -= k.nose * Math.min(1, dt * 1.1); // with a steady dor the nose comes back up
+    k.L = clamp(k.L, MIN, MAX); k.ten += ((inp.slack > 0 ? .06 : .32 + k.wind * .35 + k.puff * .2) - k.ten) * Math.min(1, dt * (inp.slack > 0 ? 4 : 1.8)); k.loose += (1 - k.ten - k.loose) * Math.min(1, dt * 3);
+    if (k.puff > .3 && inp.slack < .1) k.tug = Math.max(k.tug, k.puff * .55);
+    const rest = 22 + k.wind * 12 - inp.slack * 13 - Math.min(9, k.L / 260), quiet = inp.aim === null ? .6 : 1; k.ve += (rest - k.el) * .3 * quiet * dt + k.puff * k.ten * 9 * dt; k.va += (home * .95 + k.windX * 13 - k.az) * .09 * quiet * dt + (Math.sin(t * 1.3 + home) * 2.6 * k.wind + k.windX * k.puff * 16) * dt;
+    const drag = Math.exp(-(fighting ? 2.2 : 1.35) * dt); k.va *= drag; k.ve *= drag; k.az += k.va * dt; k.el += k.ve * dt;
+    k.nose += (Math.sin(t * 1.9 + home) * .95 + clamp(k.va * .03, -.5, .5)) * Math.max(0, k.loose - .45) * 1.9 * dt; // swaying on a loose dor
+    if (k.az < -SIDE || k.az > SIDE) { k.az = clamp(k.az, -SIDE, SIDE); k.va *= -.3; } if (k.el < 1 || k.el > 56) { k.el = clamp(k.el, 1, 56); k.ve *= -.2; } if (k.el < 7 && Math.cos(k.nose) < .6) k.nose -= Math.sign(k.nose) * 3.2 * dt; // near the roofs it turns up again
+    k.nose = Math.atan2(Math.sin(k.nose), Math.cos(k.nose)); k.nose -= k.nose * Math.min(1, dt * (k.sinceTap < .9 ? 0 : inp.pull > 0 || k.sincePull < .4 ? .22 : k.ten > .3 ? 1.0 : .25)); // pulled, it keeps its way; held steady, the nose comes back up
   }
   k.rate = (k.L - before) / Math.max(dt, .001); k.tug = Math.max(0, k.tug - dt * 3.2); judgeHand(k, inp, dt, empty);
 }
@@ -45,20 +51,20 @@ export const LEVELS = [{ pull: .2, gap: .7, rest: 11, grab: 8, react: 2, other: 
 export class Match {
   // extras: the kites of the other terraces, { a: [az, el] of the hand, k: [az, el] of the kite, L, kite }. Anyone can cut them.
   constructor({ names, kites, mins, level = 1, homes, extras = [] }) {
-    this.extras = extras; for (const x of extras) Object.assign(x, { hp: 1, out: 0 }); this.rub = null; this.quiet = 0; this.line = null; // line: the first player's dor exactly as it is drawn
+    this.extras = extras; for (const x of extras) Object.assign(x, { hp: 1, out: 0 }); this.rub = null; this.rest = 0; this.quiet = 0; this.line = null; // line: the first player's dor exactly as it is drawn
     this.left = mins * 60; this.level = LEVELS[level]; this.t = 0; this.fights = []; this.falling = []; this.events = []; this.over = false;
     this.players = names.map((name, i) => ({ i, name, kite: kites[i], home: homes[i].az, anchor: homes[i], input: newInput(), k: newKite(homes[i].az), wait: 0, score: 0, cuts: 0, caught: 0, lost: 0, streak: 0, ai: i ? { goal: 60 + Math.random() * 160, rest: 9 + i * 4 + Math.random() * 5, target: null, chase: 0, aim: 0, aimT: 0, stroke: 0, plan: 'pull', think: 0 } : null }));
   }
   get me() { return this.players[0]; }
   dorOf(p) { return p.i === 0 && this.line || [this.start(p), [p.k.az, p.k.el]]; } // as a line of [az, el] points
-  start(p) { return p.i === 0 ? [p.k.az * .88 + 1, look(p.k.el) - 15] : [p.anchor.az, p.anchor.el]; } // the lower end of a dor: your hand moves with you, rivals stand on their roofs
+  start(p) { return p.i === 0 ? [p.k.az, look(p.k.el) - 13] : [p.anchor.az, p.anchor.el]; } // the lower end of a dor: your hand moves with you, rivals stand on their roofs
   fightOf(p) { return this.fights.find(f => f.a === p || f.b === p); }
   step(dt) {
     if (this.over) return; const t = this.t += dt; this.left -= dt;
     for (const p of this.players) {
       if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { p.wait = 0; p.k = newKite(p.home); this.events.push({ type: 'new', p }); } }
       else { if (p.ai) this.think(p, dt); fly(p.k, p.input, p.home, dt, t, !!this.fightOf(p)); }
-      p.input.pull = 0; p.input.tap = 0; if (p.wait > 0) p.input.slack = p.ai ? 0 : p.input.slack;
+      p.input.pull = 0; p.input.tap = 0; p.input.turn = 0; if (p.wait > 0) p.input.slack = p.ai ? 0 : p.input.slack;
     }
     this.pech(dt); this.others(dt); this.fall(dt); if (this.left <= 0) { this.left = 0; this.over = true; this.events.push({ type: 'end', rank: this.rank() }); }
   }
@@ -78,9 +84,9 @@ export class Match {
   // the kites of the other terraces: cross their dor and pull fast, or let out long, and they are cut
   others(dt) {
     const p = this.me, was = this.rub; this.rub = null; for (const x of this.extras) if (x.out > 0 && (x.out -= dt) <= 0) { x.out = 0; x.hp = 1; }
-    if (!p.wait && p.k.up >= 1 && p.k.safe <= 0 && !this.fightOf(p)) {
+    if (!p.wait && p.k.up >= 1 && p.k.safe <= 0 && (this.rest -= dt) <= 0 && !this.fightOf(p)) {
       const meets = x => !x.out && crossings(this.dorOf(p), x.line || [x.a, x.k]); let x = was && meets(was.x) ? was.x : null; if (!x) for (const y of this.extras) if (meets(y) && (!x || y.hp < x.hp)) x = y;
-      if (x) { this.rub = { x, at: meets(x) }; if (!was) this.events.push({ type: 'touch' }); if (p.k.q > .25) x.hp -= p.k.q * dt / 1.5; if (x.hp <= 0) { this.rub = null; this.snip(p, x); } }
+      if (x) { this.rub = { x, at: meets(x) }; if (!was) this.events.push({ type: 'touch' }); if (p.k.q > .25) x.hp -= p.k.q * dt / 1.9; if (x.hp <= 0) { this.rub = null; this.rest = 3.5; this.snip(p, x); } }
     }
     for (const q of this.players) if (q.ai && !q.wait && q.k.up >= 1 && !this.fightOf(q) && Math.random() < dt / this.level.other) { const x = this.extras.find(y => !y.out && y !== this.rub?.x && crossings(this.dorOf(q), y.line || [y.a, y.k])); if (x) this.snip(q, x); }
   }
