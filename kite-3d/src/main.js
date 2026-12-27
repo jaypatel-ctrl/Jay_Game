@@ -3,7 +3,7 @@ import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; impo
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
 import hp from '../half_pos.bin'; import hn from '../half_nor.bin'; import hc from '../half_col.bin'; import hi from '../half_idx.bin';
-import { Sound } from './sound.js'; import { Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
+import { Sound } from './sound.js'; import { STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -131,7 +131,7 @@ function moveHands(dt, t, k, input, gone) {
 let waves = [], waveT = 0, waveSide = 1, tugWas = 0, nod = 0, puffWas = 0, tenWas = .5; const UP = V(0, 1, 0), THREAD = .42; let chain = []; // THREAD: degrees between two points of the thread
 const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
-  const k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(k.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(k.el) : clamp(k.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
+  const k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 4.5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(k.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(k.el) : clamp(k.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch + k.tug * .008 * Math.sin(t * 31), -yaw, -roll + Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
   const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
@@ -185,6 +185,10 @@ function placeDrops(dt, t) {
     const q = onScreen(o); d.ring.hidden = !q.ok || f.owner === match.me; d.ring.style.transform = `translate(${q.x}px,${q.y}px)`;
   });
 }
+function pointNose() { // while the kite circles, a small arrow beside it shows where its nose points: far away the kite itself is too small to tell
+  const k = state.k, on = state.on && !state.wait && k.up >= 1 && k.held < .6 && k.free < 1.2, a = $('nose'); a.hidden = !on; if (!on) return; const q = onScreen(mine.position), far = Math.max(26, Math.atan(kiteSize(k.L) / k.L) / (cam.fov * DEG) * H * 1.5);
+  a.style.transform = `translate(${q.x}px,${q.y}px) rotate(${k.nose}rad) translateY(${-far}px)`; a.classList.toggle('go', k.held > 0);
+}
 function tryCatch(x, y) { // a tap on a falling kite
   let best = null, gap = Math.max(52, H * .15); match.falling.forEach(f => { if (f.owner === match.me) return; const q = onScreen(dirOf(f.az, f.el).multiplyScalar(f.L)), d = Math.hypot(q.x - x, q.y - y); if (q.ok && d < gap) { gap = d; best = f; } }); return !!best && match.grab(match.me, best);
 }
@@ -223,9 +227,9 @@ addEventListener('keydown', e => { if (!state.on) return; if (e.key === 'ArrowDo
 addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 
 // ---- three short lessons, only until you have done them once ----
-const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['tap', '↙ ત્રાંસું ખેંચો ↘ કે બાજુ પર ટેપ કરો = <b>પતંગ વળે</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
+const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['aim', '🔄 ઢીલમાં પતંગ ગોળ ફરે. મોઢું જે બાજુ હોય ત્યારે ખેંચો = <b>પતંગ ત્યાં જાય</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught25; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught25 = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
 function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
-function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('તમારી દોરી બીજાની દોરી પર લઈ જાઓ = <b>પેચ</b>', 7); } }
+function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('તમારી દોરી બીજાની દોરી પર લઈ જાઓ = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
 function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
 
 // ---- what happened in the round ----
@@ -238,17 +242,26 @@ function happen(e) {
     if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે! +૧૦', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; };
     if (e.w === me && ++caughtTip < 4) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } }
+  else if (e.type === 'strain') { tip('⚠️ પવન જોરમાં છે! ધીમે ખેંચો કે <b>ઢીલ આપો</b>', 2.5); buzz([60, 40, 60]); }
+  else if (e.type === 'broke') { pop(e.torn ? 'પતંગ ફાટ્યો!' : 'દોરી તૂટી!', 'જોરદાર પવનમાં બહુ ઝડપથી ખેંચ્યું −૩', 'lose'); sound.zing(); buzz([90, 50, 160]); touch = null; state.input.slack = 0; }
+  else if (e.type === 'land') { pop('પતંગ ઊતર્યો', 'નવી દોરી સાથે ફરી ચગે છે', 'little'); sound.flap(); winding = false; }
   else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'touch') { sound.zing(); buzz(30); } else if (e.type === 'free' && e.a === me) {} else if (e.type === 'end') finish(e.rank);
 }
-const ACT = { pull: ['ઝડપી ખેંચ! ચાલુ રાખો', 1], long: ['લાંબી ઢીલ! ચાલુ રાખો', 1], weak: ['ખેંચ ધીમી છે. ઝડપથી ખેંચો', 0], slack: ['ઢીલ અટક્યા વગર આપો', 0], still: ['દોરી ઘસાય છે! ખેંચો કે ઢીલ આપો', -1], empty: ['દોરી ટૂંકી થઈ ગઈ! ઢીલ આપો', -1] };
+// what to do in a pech: above the other kite pull fast, below it let out fast
+let lullTold = false, lullTips = 0;
+function advice(k) {
+  if (k.trick && k.qPull > .3) return ['ગોટા મારીને ખેંચ! 💥', 1]; const up = k.above > 0, where = up ? 'તમે ઉપર છો: ' : 'તમે નીચે છો: ', good = up ? k.qPull > .6 : k.qSlack > .5;
+  if (up && k.act === 'empty') return ['દોરી ટૂંકી થઈ ગઈ! ઢીલ આપો', -1];
+  return good ? [up ? 'ઝડપી ખેંચ! ચાલુ રાખો' : windy(k) > .6 ? 'પવન સાથે ઢીલ! ચાલુ રાખો' : 'લાંબી ઢીલ! ચાલુ રાખો', 1] : [where + (up ? 'ઝડપથી ખેંચો ⬇' : 'ઝડપથી ઢીલ આપો ⬆'), k.act === 'still' ? -1 : 0];
+}
 function board() {
   const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = gu(p.score).replace('-', '−'); }); while (box.children.length > match.players.length) box.lastChild.remove();
 }
 function showHud() {
-  const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = k.windX > 0 ? '→' : '←'; $('clock').textContent = gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
+  const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = (k.windX > 0 ? '→' : '←') + (k.wind > STRONG ? ' જોરદાર પવન' : k.wind < WEAK ? ' ધીમો પવન' : ''); if (k.wind < WEAK - .05 && !lullTold && !wait && lesson > 2) { lullTold = true; if (++lullTips < 4) tip('પવન ધીમો છે: નાના <b>ઠુમકા</b> મારો, પતંગ ઉપર રહેશે', 5); } else if (k.wind > WEAK + .1) lullTold = false; $('wind').classList.toggle('strong', k.wind > STRONG); $('reel').hidden = wait || k.up < 1; $('reel').classList.toggle('on', winding); $('clock').textContent = gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
   const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; board();
   $('again').hidden = !wait; if (wait) $('again').textContent = 'નવો પતંગ ' + gu(Math.ceil(state.wait)) + ' સેકન્ડમાં';
-  const x = match.rub?.x; $('pech').hidden = !f && !x; if ((f || x) && lesson > 2) $('tip').hidden = true; else if (tipT > 0) $('tip').hidden = false; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
+  const x = match.rub?.x; $('pech').hidden = !f && !x; if ((f || x) && lesson > 2) $('tip').hidden = true; else if (tipT > 0) $('tip').hidden = false; if (f || x) { const a = advice(k); $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
@@ -283,23 +296,26 @@ $('home').onclick = () => { $('end').hidden = true; $('menu').hidden = false; ma
 const clean = s => s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14);
 async function begin() {
   const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return; } $('err').textContent = ''; document.activeElement?.blur(); sound.start();
-  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {});
+  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} winding = false; window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {});
   const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite), order = [2, 0, 1, 3, 4]; // friends fill the roofs from the middle
   await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES], extras }); state = match.me; state.on = true; mine.material = papers[myKite];
   rivals.forEach((r, i) => { if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } const p = match.players[i + 1]; if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); } });
-  $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name;
+  $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; learnT = 0; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name;
 }
 $('go').onclick = $('replay').onclick = begin;
+// the firki: held down, it winds the dor in and the kite comes down
+let winding = false, learnT = 0; // learnT: seconds of lessons; nobody fights you meanwhile, for half a minute at most
+ $('reel').addEventListener('pointerdown', e => { winding = true; try { $('reel').setPointerCapture(e.pointerId); } catch {} }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('reel').addEventListener(n, () => winding = false); addEventListener('blur', () => winding = false);
 $('song').onclick = () => { $('song').textContent = '🎵 ' + sound.next(); }; $('mute').onclick = () => { const m = sound.mute(); $('mute').textContent = m ? '🔇' : '🔊'; $('mute').setAttribute('aria-pressed', m); };
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); last = 0; });
 let last = 0, slowT = 0, frames = 0, risen = false, hudT = 0;
 function step(dt, t) {
   crowdU.t.value = t; crowdU.joy.value = Math.max(0, crowdU.joy.value - dt * .3);
   if (state.on) {
-    if (state.input.slack > .15) done('slack', dt); match.step(dt); if ((match.fightOf(state) || match.rub) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state) || match.rub); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
+    const held = state.k.held; state.input.wind = winding && !state.wait; if (state.input.slack > .15) done('slack', dt); if (risen && lesson < 3) { if ((learnT += dt) > 30) { lesson = 3; teach(); } else state.k.safe = Math.max(state.k.safe, .6); } match.step(dt); if (held === 0 && state.k.held > 0) { sound.flap(); buzz(26); if (Math.abs(state.k.nose) > .5) done('aim', 1); } if ((match.fightOf(state) || match.rub) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state) || match.rub); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) happen(e);
   }
-  place(dt, t); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
+  place(dt, t); pointNose(); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
 function draw() { renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(hands, handCam); }
 function loopFrame(now) {
