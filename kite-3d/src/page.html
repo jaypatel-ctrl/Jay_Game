@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="gu"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#14202c"><link rel="icon" href="data:,">
 <title>પોળની ઉત્તરાયણ</title>
 <style>
@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14202c;color:#fff;fon
 button{font:inherit;font-weight:700;color:#fff;border:0;border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #ffc65c;outline-offset:2px}
 .over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .card{box-sizing:border-box;max-height:96%;overflow:auto;width:min(720px,94%);background:#14202cf2;border:1px solid #8fa9bf55;border-radius:20px;padding:12px 20px;text-align:center;touch-action:pan-y}
-h1{font-size:22px;margin:0 0 6px}.cols{display:flex;gap:22px;text-align:left}.cols>div{flex:1;min-width:0}label,.t{display:block;font-size:14px;font-weight:600;margin:4px 0 3px}
+h1{font-size:22px;margin:0 0 6px}#ver{font-size:13px;font-weight:600;color:#ffd675;white-space:nowrap}.cols{display:flex;gap:22px;text-align:left}.cols>div{flex:1;min-width:0}label,.t{display:block;font-size:14px;font-weight:600;margin:4px 0 3px}
 input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px 10px;border:1.5px solid #7f9bb5;border-radius:10px;background:#0b1620;color:#fff;user-select:text;-webkit-user-select:text}input::placeholder{color:#a9bccd}input:focus-visible{outline:3px solid #ffc65c}
 .card .acts{position:sticky;bottom:-12px;background:#14202c;margin-bottom:-12px;padding-bottom:10px}
 .friends{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}.row{display:flex;gap:6px;margin:5px 0}.row button{flex:1;padding:9px 2px;background:#33495e;font-size:15px}.row button[aria-pressed=true]{background:#1f6fd0;box-shadow:inset 0 0 0 2px #cfe4ff}
@@ -32,7 +32,7 @@ input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px 1
 <div id="hud" hidden><div class="l"><span id="far"></span> <small>પવન <span id="wind"></span></small><small>દોરીની તાકાત</small><div class="bar"><div id="str"></div></div></div>
 <div id="clock"></div><div class="mid"><div id="again" hidden></div><div id="tip" hidden></div><div id="pech" hidden><b>પેચ!</b><div class="duel"><span>તમે</span><div class="bar"><div id="mineS"></div></div><div class="bar"><div id="foeS"></div></div><span id="foe"></span></div><div id="act"></div></div></div>
 <div class="r"><div><button id="song"></button><button id="mute" aria-label="અવાજ બંધ" aria-pressed="false">🔊</button></div><div id="live"></div></div><div id="notes"></div><div id="pop" hidden><div id="big"></div><div id="small"></div></div></div>
-<div id="menu" class="over"><div class="card" id="setup"><h1>🪁 પોળની ઉત્તરાયણ</h1><div class="cols"><div>
+<div id="menu" class="over"><div class="card" id="setup"><h1>🪁 પોળની ઉત્તરાયણ <small id="ver">આવૃત્તિ /*VER*/</small></h1><div class="cols"><div>
 <label for="name">તમારું નામ</label><input id="name" maxlength="14" autocomplete="off"><p id="err"></p>
 <span class="t">તમારો પતંગ</span><div id="kites"></div>
 <span class="t">કેટલી મિનિટ?</span><div class="row" id="mins"><button data-v="3" aria-pressed="true">૩</button><button data-v="5" aria-pressed="false">૫</button><button data-v="10" aria-pressed="false">૧૦</button></div><div class="row" id="light"><button data-v="0" aria-pressed="false">☀️ દિવસ</button><button data-v="1" aria-pressed="true">🌙 રાત</button></div></div><div>

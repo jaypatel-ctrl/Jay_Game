@@ -112,7 +112,7 @@ function setKite(m, k, t) {
 const ROUND = [[0, -.08, .05, 'half', .02, -.16, 'shut'], [.3, .03, .13, 'half', -.10, -.24, 'shut'], [.5, .05, .14, 'shut', -.05, -.21, 'half'], [.76, -.11, .03, 'shut', .10, -.10, 'half'], [1, -.08, .05, 'half', .02, -.16, 'shut']], HANDW = .31;
 const HOLD = V(0, 0, 0), W0 = V(0, 0, 0);
 function moveHands(dt, t, k, input, gone) {
-  const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, out = Math.min(.5, hy * handCam.aspect + .14), gx = (k.az * DEG - yaw) * .16 + (tall ? 0 : .02), gy = -hy * (tall ? .44 : .36); w.seen = k.drawn;
+  const w = work, slack = gone ? 0 : input.slack, d = Math.max(0, k.drawn - w.seen), tall = H > W, z = tall ? .44 : .47, hy = Math.tan(handCam.fov * DEG / 2) * z, out = Math.min(.5, hy * handCam.aspect + .14), gx = (k.az * DEG - yaw) * .16 + (tall ? 0 : .02), gy = -hy * (tall ? .3 : .36); w.seen = k.drawn;
   w.rate += (d / Math.max(dt, .001) - w.rate) * (1 - Math.exp(-dt / (d > 0 ? .05 : .2))); const pulling = !gone && w.rate > .12; w.busy += ((pulling ? 1 : 0) - w.busy) * (1 - Math.exp(-dt * (pulling ? 26 : 7))); // the hands go on by themselves while the finger is lifted for the next swipe
   if (pulling) { const was = w.s; w.s += Math.min(3, .8 + w.rate * 1.7) * dt; if (was < .5 && w.s >= .5 || w.s >= 1) { sound.draw(k.ten); buzz(9); } w.s %= 1; } else if (w.busy < .05) w.s = 0;
   w.flat += ((slack > .06 && !pulling ? 1 : 0) - w.flat) * Math.min(1, dt * 14);
@@ -238,7 +238,7 @@ function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = k.windX > 0 ? '→' : '←'; $('clock').textContent = '⏱ ' + gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
   const str = wait ? 0 : Math.max(0, k.str); $('str').style.transform = `scaleX(${str})`; $('str').className = str > .5 ? '' : str > .25 ? 'half' : 'low'; board();
   $('again').hidden = !wait; if (wait) $('again').textContent = 'નવો પતંગ ' + gu(Math.ceil(state.wait)) + ' સેકન્ડમાં';
-  const x = match.rub?.x; $('pech').hidden = !f && !x; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
+  const x = match.rub?.x; $('pech').hidden = !f && !x; if (f || x) $('tip').hidden = true; else if (tipT > 0) $('tip').hidden = false; if (f || x) { const a = f ? ACT[k.act] : k.act === 'still' ? ['હવે ઝડપથી ખેંચો!', 1] : ACT[k.act]; $('foe').textContent = f ? f.b.name : 'બીજી અગાશી'; $('mineS').style.transform = `scaleX(${Math.max(0, k.str)})`; $('foeS').style.transform = `scaleX(${Math.max(0, f ? f.b.k.str : x.hp)})`; $('act').textContent = a[0]; $('act').className = a[1] > 0 ? 'good' : a[1] < 0 ? 'bad' : ''; }
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
@@ -297,4 +297,10 @@ function loopFrame(now) {
   if (raw < .2) { slowT += raw; if (++frames === 90) { if (slowT / 90 > .024 && scale > .8) { scale = Math.max(.8, scale * .82); size(); } frames = slowT = 0; } } // a slow phone gets a lighter picture
 }
 people(); loadCity().then(() => setNight(true)).then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
+// A phone can keep an old copy of this page for a while. Ask for the newest version number, and open the page afresh if this copy is older. Never in the middle of a round.
+async function newest() {
+  if (state.on || !location.protocol.startsWith('http')) return; try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (state.on || !/^\d{1,5}$/.test(v) || Number(v) <= Number(VERSION) || $('name').value) return;
+    const u = new URL(location.href); if (u.searchParams.get('v') === v) return; u.searchParams.set('v', v); location.replace(u); } catch {} // without the internet the copy at hand is good enough
+}
+newest(); document.addEventListener('visibilitychange', () => { if (!document.hidden) newest(); }); addEventListener('pageshow', e => { if (e.persisted) newest(); });
 window.GAME = { get match() { return match; }, step, draw, renderer };
