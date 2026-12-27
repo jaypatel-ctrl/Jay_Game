@@ -29,8 +29,15 @@ input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:7px 1
 @keyframes pop{from{transform:scale(.3);opacity:0}}@media(prefers-reduced-motion:reduce){#pop{animation:none}}
 .catch{position:absolute;left:-34px;top:-34px;width:62px;height:62px;border:3px dashed #ffe04a;border-radius:50%;box-shadow:0 0 0 2px #0006}
 .tall .cols{flex-direction:column;gap:4px}.tall .cols>div{flex:none}.tall .card{width:94%;padding:12px 16px}.tall #clock{top:62px;left:auto;right:12px;transform:none}.tall .r{display:flex;flex-direction:column;align-items:flex-end}.tall #live{margin-top:48px;min-width:120px}.tall .mid{width:92%;left:50%;transform:translateX(-50%);align-items:center}.tall #notes{max-width:50%}.tall #big{font-size:54px}.tall td,.tall th{padding:6px 3px;font-size:13px}
+/* in play: small words straight on the sky, nothing that covers the kite */
+.l,#live,#clock,#tip,#pech,#again{background:none!important;border:0!important;text-shadow:0 1px 3px #000,0 0 6px #000c}.l{font-size:15px;padding:0;opacity:.9}.l .bar{width:64px;height:4px;margin-top:3px}.l small{font-size:12px}
+#clock{font-size:15px;padding:0;opacity:.9}#clock.late{color:#ff8a7a}#live{font-size:12px!important;line-height:1.45!important;min-width:92px!important;padding:0!important;opacity:.85}#live span{max-width:96px}
+#hud button{background:#14202c66!important;height:32px!important;min-width:34px;padding:0 8px!important;font-size:12px!important;opacity:.85}
+#tip{font-size:14px;padding:3px 10px;background:#0a111a80!important}#pech{width:230px!important;padding:3px 10px 5px!important;background:#0a111a99!important;font-size:12.5px}#pech>b{font-size:13px}.duel .bar{height:5px}.tall .mid{bottom:max(8px,env(safe-area-inset-bottom))!important}
+#big{font-size:36px!important;-webkit-text-stroke-width:6px!important}#pop{top:30%!important}.tall #pop{top:40%!important}.tall .little{top:42%!important}.little #big{font-size:24px!important;-webkit-text-stroke-width:5px!important}#small{font-size:13px!important;background:none!important;padding:0!important;text-shadow:0 1px 3px #000,0 0 6px #000}
+.catch{left:-20px;top:-20px;width:36px;height:36px;border:1.5px solid #ffe04a99;box-shadow:none}.tall #clock{top:46px!important}.tall #live{margin-top:30px!important}
 </style></head><body><div id="root"><canvas id="c"></canvas>
-<div id="hud" hidden><div class="l"><span id="far"></span> <small>પવન <span id="wind"></span></small><small>દોરીની તાકાત</small><div class="bar"><div id="str"></div></div></div>
+<div id="hud" hidden><div class="l"><span id="far"></span> <small id="wind"></small><div class="bar" id="strBox"><div id="str"></div></div></div>
 <div id="clock"></div><div class="mid"><div id="again" hidden></div><div id="tip" hidden></div><div id="pech" hidden><b>પેચ!</b><div class="duel"><span>તમે</span><div class="bar"><div id="mineS"></div></div><div class="bar"><div id="foeS"></div></div><span id="foe"></span></div><div id="act"></div></div></div>
 <div class="r"><div><button id="song"></button><button id="mute" aria-label="અવાજ બંધ" aria-pressed="false">🔊</button></div><div id="live"></div></div><div id="notes"></div><div id="pop" hidden><div id="big"></div><div id="small"></div></div></div>
 <div id="menu" class="over"><div class="card" id="setup"><h1>🪁 પોળની ઉત્તરાયણ <small id="ver">આવૃત્તિ /*VER*/</small></h1><div class="cols"><div>
