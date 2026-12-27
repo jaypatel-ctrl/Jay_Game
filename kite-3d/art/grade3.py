@@ -31,12 +31,12 @@ if not night:
     low=np.exp(-np.clip(el,0,90)/7.5)[...,None]*.72; sky=sky*(1-low)+L(.80,.775,.73)*low # winter dust over the city
     haze=L(.72,.70,.665); K=820; exp=.92
 else:
-    zen,hor=L(.004,.008,.030),L(.055,.060,.115); t=(s**.5)[...,None]; sky=np.broadcast_to(hor*(1-t)+zen*t,(H,w,3)).copy(); sky+=(L(.10,.055,.03)*np.exp(-s*14)[...,None])
+    zen,hor=L(.004,.007,.018),L(.042,.040,.062); t=(s**.5)[...,None]; sky=np.broadcast_to(hor*(1-t)+zen*t,(H,w,3)).copy(); sky+=(L(.17,.095,.045)*np.exp(-s*8)[...,None])
     f1=fbm(u*1.0+9,v*1.5+3); cov=np.clip((f1-.52)/.2,0,1)[...,None]*np.clip(s/.2,0,1)[...,None]; sky=sky*(1-cov*.5)+L(.028,.032,.058)*cov*.5
-    for i in range(1500):
+    for i in range(420):
         y=int(rng.integers(0,int((TOP-6)*ppd))); x=int(rng.integers(0,w-2)); b=rng.random()**5*1.1+.05; sky[y:y+(2 if b>.5 else 1),x:x+(2 if b>.5 else 1)]+=b*(1-cov[y,x,0]*.8)
     ma,me=np.radians(-20),np.radians(39); ca=np.sin(E)*np.sin(me)+np.cos(E)*np.cos(me)*np.cos(A-ma); ang=np.degrees(np.arccos(np.clip(ca,-1,1))); disk=np.clip((1.3-ang)*ppd*.8,0,1); mo=fbm(u*22,v*22,4); sky+=(L(.95,.9,.78)*(.72+.5*mo[...,None]))*disk[...,None]+L(.16,.17,.2)*np.exp(-ang/3.2)[...,None]
-    haze=L(.040,.040,.070); K=620; exp=1.35
+    haze=L(.060,.045,.042); K=620; exp=1.75
 D=np.where(al[...,0]>.02,np.minimum(Z,6000),6000); fg=1-np.exp(-(D/K)**1.15); fg=np.minimum(fg,.86)[...,None]
 c=np.where(al>.01,rgb/np.maximum(al,.01),0); c=c*exp
 if night: gl=c-np.minimum(c,.5); bl=sum(gaussian_filter(gl,(q*ppd,q*ppd,0)) for q in (.12,.4)); 

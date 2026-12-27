@@ -62,6 +62,7 @@ def tank(x,y,z,k=1.0,col=None):
     b=z+.45
     for i in range(5): tube('smooth',(x,y,b+h*i/5),(x,y,b+h*(i+.86)/5),r,r,c,20); tube('smooth',(x,y,b+h*(i+.8)/5),(x,y,b+h*(i+1)/5),r*.965,r*.965,c,20)
     tube('smooth',(x,y,b+h),(x,y,b+h+.28*k),r,r*.35,c,20); tube('smooth',(x,y,b+h+.26*k),(x,y,b+h+.36*k),r*.32,r*.32,c,14)
+LAMPS=[]
 CROWD=[]; ROOM=[]
 RC=random.Random(77)
 def hang(x,y,z0,z1,w,a,col):
@@ -210,7 +211,7 @@ def house(cx,cy,w,d,a,h,dist,lod,special=False,hero=None):
                 gl=(.02,.022,.025); warm=pick([(1,.62,.25),(1,.75,.42),(1,.55,.2),(.75,.88,1)])
                 door=isb and i%2==0; zz=z-.75 if door else z
                 if lod<3: box('wood' if lod<2 else 'wall',x,y,zz-.07,z+1.32,ww+.16,.1,fa,wood if R()<.6 else fr)
-                x,y=T(u,.07); box('glass',x,y,zz,z+1.25,ww,.06,fa,warm if lit else gl,lit)
+                x,y=T(u,.07); lit=lit if not NIGHT or lod<2 or RN.random()<.45 else 0.0; box('glass',x,y,zz,z+1.25,ww,.06,fa,warm if lit else gl,lit)
                 if lod<2:
                     x,y=T(u,.11); box('wood',x,y,zz,z+1.25,.05,.05,fa,wood); box('wood',x,y,z+.62,z+.67,ww,.05,fa,wood)
                     if R()<.3 and not door: # open shutters
@@ -223,6 +224,13 @@ def house(cx,cy,w,d,a,h,dist,lod,special=False,hero=None):
                 x,y=T(0,.5); box('wall',x,y,z-.95,z-.82,span*.94,1.0,fa,mul(col,1.05)); x,y=T(0,.96); box('wood',x,y,z+.0,z+.06,span*.94,.06,fa,wood)
                 for i in range(int(span*.94/.16)): x,y=T(-span*.47+i*.16,.96); box('wood',x,y,z-.82,z,.03,.03,fa,wood)
         if lod<2 and R()<.5: x,y=T(span/2-.25,.08); tube('smooth',(x,y,0),(x,y,h),.055,.055,pick([(.3,.3,.3),(.1,.08,.07),(.5,.48,.42)]),6)
+    if NIGHT and dist<150 and lod<3: # bare bulbs and tube lights that wash the walls and roofs
+        for q in range(2 if dist<70 else 1):
+            if RN.random()<(.72 if dist<70 else .55):
+                c=RN.choice([(1,.62,.28),(1,.70,.38),(1,.78,.5),(.82,.92,1)]); u=RN.uniform(-w*.4,w*.4)
+                if q==0: x,y=L(u,-d/2-1.15); z=h-RN.uniform(.5,1.0)-(0 if RN.random()<.6 else 2.9)
+                else: x,y=L(u,d*.18); z=h+2.1
+                if z>1: LAMPS.append((x,y,z,c,RN.uniform(800,1500)*(1 if dist<70 else 2.2))); ball('bulb',(x,y,z+.06),.06,c)
     if NIGHT and lod<3 and not old: # string lights along the front parapet
         R=RN.random; pick=RN.choice
         if R()<.45:
@@ -376,7 +384,7 @@ def material(n):
     if n=='glass':
         rough=.12
         if NIGHT:
-            K(at.outputs['Color'],bs.inputs['Emission Color']); mm=N('ShaderNodeMath'); mm.operation='MULTIPLY'; K(at.outputs['Alpha'],mm.inputs[0]); mm.inputs[1].default_value=2.6; K(mm.outputs[0],bs.inputs['Emission Strength'])
+            K(at.outputs['Color'],bs.inputs['Emission Color']); mm=N('ShaderNodeMath'); mm.operation='MULTIPLY'; K(at.outputs['Alpha'],mm.inputs[0]); mm.inputs[1].default_value=1.5; K(mm.outputs[0],bs.inputs['Emission Strength'])
         else:
             m=N('ShaderNodeMix'); m.data_type='RGBA'; K(at.outputs['Alpha'],m.inputs[0]); m.inputs[6].default_value=(.02,.025,.03,1); m.inputs[7].default_value=(.045,.04,.035,1); K(m.outputs[2],bs.inputs['Base Color'])
     if n=='bulb': K(at.outputs['Color'],bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value=16
@@ -407,6 +415,8 @@ me=bpy.data.meshes.new('ground'); me.from_pydata([(-4000,-50,0),(4000,-50,0),(40
 wd=bpy.data.worlds.new('w'); S.world=wd; wd.use_nodes=True; bgn=wd.node_tree.nodes['Background'] if 'Background' in wd.node_tree.nodes else None
 if bgn is None: nt=wd.node_tree; bgn=nt.nodes.new('ShaderNodeBackground'); o=nt.nodes.new('ShaderNodeOutputWorld'); nt.links.new(bgn.outputs[0],o.inputs[0])
 su=bpy.data.lights.new('s','SUN'); so=bpy.data.objects.new('s',su); S.collection.objects.link(so)
+for x,y,z,c,p in LAMPS: l=bpy.data.lights.new('b','POINT'); l.energy=p; l.color=c; l.shadow_soft_size=.08; o=bpy.data.objects.new('b',l); o.location=(x,y,z-.05); S.collection.objects.link(o)
+print('lamps',len(LAMPS))
 if NIGHT: bgn.inputs[0].default_value=(.09,.14,.36,1); bgn.inputs[1].default_value=.36; su.energy=.3; su.color=(.55,.68,1); su.angle=.02; so.rotation_euler=(math.radians(50),0,math.radians(35))
 else:
     A=np.load(TEX+'kloofendal_48d_partly_cloudy.npy'); hh,ww=A.shape[:2]; A=np.minimum(A,6.0)*np.array((1.06,1.0,.9),np.float32); im=bpy.data.images.new('sky',ww,hh,float_buffer=True,alpha=False); im.pixels.foreach_set(np.concatenate([A[::-1],np.ones((hh,ww,1),np.float32)],2).astype(np.float32).ravel())
