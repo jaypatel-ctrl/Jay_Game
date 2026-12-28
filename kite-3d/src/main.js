@@ -186,7 +186,7 @@ function placeDrops(dt, t) {
   });
 }
 function pointNose() { // while the kite circles, a small arrow beside it shows where its nose points: far away the kite itself is too small to tell
-  const k = state.k, on = state.on && !state.wait && k.up >= 1 && k.held < .6 && k.free < 1.2, a = $('nose'); a.hidden = !on; if (!on) return; const q = onScreen(mine.position), far = Math.max(26, Math.atan(kiteSize(k.L) / k.L) / (cam.fov * DEG) * H * 1.5);
+  const k = state.k, on = state.on && !state.wait && k.up >= 1 && k.nosed, a = $('nose'); a.hidden = !on; if (!on) return; const q = onScreen(mine.position), far = Math.max(26, Math.atan(kiteSize(k.L) / k.L) / (cam.fov * DEG) * H * 1.5);
   a.style.transform = `translate(${q.x}px,${q.y}px) rotate(${k.nose}rad) translateY(${-far}px)`; a.classList.toggle('go', k.held > 0);
 }
 function tryCatch(x, y) { // a tap on a falling kite
@@ -217,8 +217,9 @@ root.addEventListener('pointerdown', e => { if (!state.on || touch || e.target.c
 root.addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return; const [x, y] = at(e), dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0));
   if (dy > 0) { state.input.pull += dy / H; touch.y0 = Math.max(touch.y0, y - H * .05); if (touch.far > 14) done('pull', dy / H); } // moving down pulls straight away, and the finger's new place is the new start
-  touch.mx = touch.mx * .85 + x - touch.x; touch.my = touch.my * .85 + dy; touch.x = x; // which way this swipe goes; a thumb never moves quite straight, so up to 25 degrees counts as straight
+  if (dy > 0 && touch.my < 0) touch.mx = touch.my = 0; touch.mx = touch.mx * .85 + x - touch.x; touch.my = touch.my * .85 + dy; touch.x = x; // which way this swipe goes; a thumb never moves quite straight, so up to 25 degrees counts as straight
   if (dy > 0 && touch.far > 14) { const s = Math.abs(touch.mx) / Math.max(1, touch.my); state.input.lean = s > .47 ? Math.sign(touch.mx) * Math.min(1.2, .3 + (s - .47) * 1.3) : 0; if (state.input.lean) done('tap', dy / H * 3); }
+  if (touch.my > H * .012) touch.y0 = y; // turning down after dheel is a pull at once, so the kite is caught with the nose where you saw it; a finger that only drifts keeps the dheel
   touch.y = y; state.input.slack = clamp((touch.y0 - y - H * .035) / (H * .3), 0, 1);
 });
 const end = e => { if (!touch || e.pointerId !== touch.id) return; const [x] = at(e); if (e.type === 'pointerup' && touch.far < 14 && performance.now() - touch.t < 350) { if (!tryCatch(x, touch.y)) { state.input.tap = x < W / 2 ? -1 : 1; sound.flap(); done('tap', 1); } } touch = null; state.input.slack = 0; };

@@ -6,10 +6,11 @@ const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix
 export const puff = t => Math.pow(Math.max(0, Math.sin(t * .61 + 2 * Math.sin(t * .23))), 7); // a short strong push of wind, every six seconds or so
 export const gust = t => .55 + .35 * puff(t) + .2 * Math.sin(t * .31) + .12 * Math.sin(t * .83 + 1) + .06 * Math.sin(t * 2.1);
 export const newInput = () => ({ pull: 0, slack: 0, tap: 0, lean: 0, wind: false, aim: null });
-export const newKite = (home, circles = false) => ({ circles, az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, drawn: 0, run: 0, puff: 0, loose: 0, want: 0, turn: 1, held: 9, free: 9, spun: 0, trick: 0, strain: 0, above: 0, qPull: 0, qSlack: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
+export const newKite = (home, circles = false) => ({ circles, az: home, el: -4, L: 12, up: 0, nose: 0, va: 0, ve: 0, ten: .5, wind: .6, windX: .3, rate: 0, sinceTap: 9, tug: 0, drawn: 0, run: 0, puff: 0, loose: 0, want: 0, turn: 1, held: 9, free: 9, nosed: false, spun: 0, trick: 0, strain: 0, above: 0, qPull: 0, qSlack: 0, str: 1, safe: SAFE, pullRate: 0, sincePull: 9, slackAvg: 0, slackHeld: 0, slackJerk: 0, slackWas: 0, q: 0, act: '' });
 
 // How a kite answers the hand. power: push of a pull. glide: how soon it loses speed. weight: how much a long dor slows it. lag: seconds before a pull arrives. swing: how far it swings by itself.
 const RIVAL = { power: 1, glide: 1.35, weight: .28, lag: .05, swing: 1 }, HAND = { power: 1.7, glide: 1, weight: .12, lag: .03, swing: .8 };
+export const REST = 1.6; // seconds without a pull before the kite slowly stands up again
 export const SPIN = 2.1, STRONG = .72, WEAK = .42; // SPIN: on a loose dor the player's kite turns this many radians per second, a round in three seconds, slow enough to choose the moment. STRONG: wind in which hard pulling tears a kite. WEAK: wind in which it sinks unless you give it small tugs, thumka
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function fly(k, inp, home, dt, t, fighting) { // inp.pull: how much of the screen height was swiped down since the last step. inp.slack: 0 to 1
@@ -19,28 +20,32 @@ export function fly(k, inp, home, dt, t, fighting) { // inp.pull: how much of th
   } else {
     // A straight pull always sets the kite upright and it climbs. A slanting pull leans it to that side and it darts there. It never turns upside down in the player's hand.
     k.safe -= dt; k.puff = puff(t); if (inp.tap) { k.nose = clamp(k.nose + inp.tap * 1.15, -LEAN, LEAN); k.ve -= 7 / heavy; k.va += inp.tap * 7 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
-    const lull = clamp((WEAK - k.wind) / .14, 0, 1); if (lull && inp.pull > 0 && k.sincePull > .08) k.ve += 2.5 * lull * (k.el < 30 ? 1 : .2); // each fresh tug lifts it in a weak wind
+    const lull = clamp((WEAK - k.wind) / .14, 0, 1); if (lull && inp.pull > 0 && k.sincePull > .08) k.ve += 2.5 * lull * Math.max(0, Math.cos(k.nose)) * (k.el < 30 ? 1 : .2); // each fresh tug lifts it in a weak wind
     const loose = k.circles && inp.slack > .1; k.trick = Math.max(0, k.trick - dt); k.free = loose ? 0 : k.free + dt;
     if (loose) { // on a loose dor it circles, once to the right, the next time to the left
       if (k.held) { k.held = 0; k.spun = 0; k.turn = -k.turn; } k.spun += SPIN * clamp(k.loose * 1.6, 0, 1) * dt; k.nose = wrap(k.nose + k.turn * SPIN * clamp(k.loose * 1.6, 0, 1) * dt); k.va += Math.sin(k.nose) * 12 * dt; k.ve += Math.cos(k.nose) * 9 * dt;
-    } else if (inp.pull > 0 && k.held < .6) { if (!k.held) { k.va *= .3; k.ve *= .3; if (k.spun > 4) k.trick = 2.5; } k.held += dt; const level = clamp(k.nose, -LEAN, LEAN); k.nose += clamp(level - k.nose, -12 * dt, 12 * dt); } // the pull catches it: it goes where its nose points. Pointing down it shoots off level instead of diving into the roofs
-    const caught = k.circles && k.held < .6; // the nose still decides, not the slant of the finger
-    if (inp.pull > 0) k.want = caught ? 0 : clamp(inp.lean, -LEAN, LEAN);
+    } else if (inp.pull > 0) { if (!k.held) { k.va *= .3; k.ve *= .3; if (k.spun > 4) k.trick = 2.5; } k.held += dt; } // the pull catches it: it goes where its nose points, for as long as you pull
+    k.nosed = loose || k.nosed && (k.free < REST || k.sincePull < REST); const calm = k.circles && !loose && !inp.wind && (inp.pull > 0 || k.sincePull < .3) ? .25 : 1; // nosed: the nose decides, not the slant of the finger. calm: on a tight dor the wind carries it off course less
+    if (inp.pull > 0) k.want = k.nosed ? 0 : clamp(inp.lean, -LEAN, LEAN);
     if (inp.aim !== null) { const d = Math.atan2(Math.sin(inp.aim - k.nose), Math.cos(inp.aim - k.nose)); k.nose += clamp(d, -3 * dt, 3 * dt); k.sinceTap = 0; }
     k.run += Math.min(inp.pull, .5); const p = k.run * (1 - Math.exp(-dt / (F.lag + .001 + k.L / 6000))); k.run -= p; // the pull runs up the dor and reaches a far kite a little later
-    if (p > 0) { const f = p * (fighting ? Math.min(75, 58 * F.power) : 92 * F.power) / heavy * (.8 + k.wind * .4); const way = clamp(k.nose, -LEAN, LEAN); k.va += Math.sin(way) * f; k.ve += Math.cos(way) * f * (k.el > 30 ? Math.max(0, (46 - k.el) / 16) : 1); /* high above you there is no more to climb */ k.L -= p * (8 + k.L * .16); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
+    if (p > 0) { const f = p * (fighting ? Math.min(75, 58 * F.power) : 92 * F.power) / heavy * (.8 + k.wind * .4); const way = k.circles ? k.nose : clamp(k.nose, -LEAN, LEAN); k.va += Math.sin(way) * f; k.ve += Math.cos(way) * f * (k.el > 30 ? Math.max(0, (46 - k.el) / 16) : 1); /* high above you there is no more to climb */ k.L -= p * (8 + k.L * .16); k.ten = Math.min(1, k.ten + p * 6); k.tug = Math.min(1, k.tug + p * 5); }
     if (inp.slack > 0) k.L += inp.slack * (32 + k.L * .32) * (.7 + k.wind * .5) * dt;
     if (inp.wind) { k.L -= (12 + k.L * .3) * dt; k.ten = Math.min(1, k.ten + dt * 2); } // winding the dor back on the firki
     k.L = clamp(k.L, MIN, MAX); k.ten += ((inp.slack > 0 ? .06 : .32 + k.wind * .35 + k.puff * .2) - k.ten) * Math.min(1, dt * (inp.slack > 0 ? 4 : 1.8)); k.loose += (1 - k.ten - k.loose) * Math.min(1, dt * 3);
     if (k.puff > .3 && inp.slack < .1) k.tug = Math.max(k.tug, k.puff * .55);
-    const rest = inp.wind ? mix(1, 14, clamp((k.L - MIN) / 90, 0, 1)) : 13 + k.wind * 10 - inp.slack * 6 - Math.min(9, k.L / 260) - lull * 9, quiet = inp.aim === null ? .6 : 1; k.ve += (rest - k.el) * (inp.wind ? 2.2 : rest < k.el && k.ten > .3 && !lull ? .15 : .3) * quiet * dt + k.puff * k.ten * 9 * dt; k.va += (home * .95 + k.windX * 13 - k.az) * .09 * quiet * dt + (Math.sin(t * 1.3 + home) * 2.6 * F.swing * k.wind + k.windX * k.puff * 16) * dt;
-    const drag = Math.exp(-(fighting ? Math.max(1.4, F.glide * 1.6) : F.glide) * dt); k.va *= drag; k.ve *= drag; k.az += k.va * dt; k.el += k.ve * dt;
-    if (!loose && !caught) k.nose += (Math.sin(t * 1.9 + home) * .95 + clamp(k.va * .03, -.5, .5) - k.nose * 1.1) * Math.max(0, k.loose - .45) * 1.9 * dt; // swaying on a loose dor
-    if (k.az < -SIDE || k.az > SIDE) { k.az = clamp(k.az, -SIDE, SIDE); k.va *= -.3; } if (k.el < 1 || k.el > 50) { k.el = clamp(k.el, 1, 50); k.ve *= -.2; } if (k.el < 7 && !loose && Math.cos(k.nose) < .6 && !caught) k.nose -= Math.sign(k.nose) * 3.2 * dt; // near the roofs it turns up again
+    const rest = inp.wind ? mix(1, 14, clamp((k.L - MIN) / 90, 0, 1)) : 13 + k.wind * 10 - inp.slack * 6 - Math.min(9, k.L / 260) - lull * 9, quiet = inp.aim === null ? .6 : 1; k.ve += (rest - k.el) * (inp.wind ? 2.2 : rest < k.el && k.ten > .3 && !lull ? .15 : .3) * quiet * calm * dt + k.puff * k.ten * 9 * calm * dt; k.va += (home * .95 + k.windX * 13 - k.az) * .09 * quiet * calm * dt + (Math.sin(t * 1.3 + home) * 2.6 * F.swing * k.wind + k.windX * k.puff * 16) * calm * dt;
+    const drag = Math.exp(-(fighting ? Math.max(1.4, F.glide * 1.6) : F.glide) * dt); k.va *= drag; k.ve *= drag; const speed = Math.hypot(k.va, k.ve); if (k.circles && speed > 34) { k.va *= 34 / speed; k.ve *= 34 / speed; } /* so that crossing the sky takes a couple of seconds */ k.az += k.va * dt; k.el += k.ve * dt;
+    if (!loose && !k.nosed) k.nose += (Math.sin(t * 1.9 + home) * .95 + clamp(k.va * .03, -.5, .5) - k.nose * 1.1) * Math.max(0, k.loose - .45) * 1.9 * dt; // swaying on a loose dor
+    if (k.az < -SIDE || k.az > SIDE) { k.az = clamp(k.az, -SIDE, SIDE); k.va *= -.3; } if (k.el < 1 || k.el > 50) { k.el = clamp(k.el, 1, 50); k.ve *= -.2; } if (!k.circles) { if (k.el < 7 && Math.cos(k.nose) < .6) k.nose -= Math.sign(k.nose) * 3.2 * dt; } // near the roofs it turns up again
+    else if (!loose) { // so does yours: flying down it levels out above the roofs, and at the side of the sky it turns up
+      if (k.el < 15 && Math.cos(k.nose) < .3) { k.nose -= Math.sign(k.nose || 1) * 6 * dt; if (k.ve < 0) k.ve *= Math.exp(-5 * dt); } if (Math.abs(k.az) > SIDE - 8 && Math.sign(k.nose) === Math.sign(k.az)) k.nose -= Math.sign(k.nose) * Math.min(Math.abs(k.nose), 3 * dt);
+    }
     k.nose = Math.atan2(Math.sin(k.nose), Math.cos(k.nose)); if (inp.aim === null) {
       const pulled = inp.pull > 0 || k.sincePull < .35; if (!pulled) k.want = 0; // the finger is up for the next swipe: keep the lean until then
-if (loose || caught && k.free < 1.2) {} // for a moment after the dheel the nose stays where it was, so there is time to pull
-      else if (pulled && (k.sinceTap > .7 || k.want)) { const turn = (k.circles && !k.want ? 3 : 6) * dt; k.nose += clamp(k.want - k.nose, -turn, turn); }
+if (loose || k.nosed && !pulled) {} // for a moment the nose stays where it was, so there is time to pull again
+      else if (pulled && k.circles && !k.want) { if (Math.abs(k.nose) < .35) k.nose -= clamp(k.nose, -3 * dt, 3 * dt); } // a kite that stands nearly upright goes straight up
+      else if (pulled && (k.sinceTap > .7 || k.want)) k.nose += clamp(k.want - k.nose, -6 * dt, 6 * dt);
       else if (k.sinceTap > .7) { k.held = 9; k.nose -= k.nose * Math.min(1, dt * (k.ten > .3 ? 1.6 : .25)); }
     }
   }
