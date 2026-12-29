@@ -139,7 +139,7 @@ function place(dt, t) {
   const lost = state.wait > 0 && match?.falling.find(f => f.owner === state && f.age < 4.5), look2 = lost || state.k, // after a cut you look after your kite as it flies off
      k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 4.5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(look2.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(look2.el) : clamp(look2.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch + k.tug * .008 * Math.sin(t * 31), -yaw, -roll + Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
-  const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
+  const f = wide * (idle ? 1 : zoom(k.L)) * (1 - .16 * lens.zoom); /* in a pech your eyes come closer */ if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
   if (idle) for (const a of arms) a.g.visible = false; tail.m.visible = loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
   if (idle || gone) return;
@@ -199,6 +199,40 @@ function showGap() { // two dor cross in the picture but one is far behind the o
   const g = $('gap'), c = match?.miss, on = state.on && !state.wait && state.k.up >= 1 && c && match.t - c.t < .45 && !match.fightOf(match.me) && !match.rub; g.hidden = !on; if (!on) return; const q = onScreen(dirOf(c.at.az, c.at.el).multiplyScalar(60)), far = gu(Math.max(5, Math.round(Math.abs(c.m) / 5) * 5));
   const text = c.m > 0 ? `એ ${far} મી દૂર છે · ઢીલ 👆` : `એ ${far} મી નજીક છે · ખેંચો 👇`; if (g.textContent !== text && match.t - (showGap.t ?? -9) > .25 || showGap.t > match.t) { g.textContent = text; showGap.t = match.t; } g.style.transform = `translate(${clamp(q.x + 12, 8, W - 170)}px,${clamp(q.y - 10, 60, H - 120)}px)`;
 }
+// ---- the pech seen close up: the two dor in an X, sliding with your pulls, wearing thin and at last snapping ----
+const lens = { c: $('lens'), g: $('lens').getContext('2d'), on: 0, slide: 0, theirs: 0, was: 0, x: 0, y: 0, a: 0, b: 1, col: '#fff', mine: 1, foe: 1, snap: 0, lost: false, rib: null, at: null, side: 1, zoom: 0 };
+function slope(line, at) { let best = 1e9, a = 0; for (let i = 1; i < line.length; i++) { const p = line[i - 1], q = line[i], d = Math.hypot((p[0] + q[0]) / 2 - at.az, (p[1] + q[1]) / 2 - at.el); if (d < best) { best = d; a = Math.atan2(p[1] - q[1], (q[0] - p[0]) * Math.cos(at.el * DEG)); } } return a; }
+function strand(g, angle, col, slide, h, split, shake) { // one dor, 130 wide each way. h: what is left of it. split: how far the two broken ends have sprung apart
+  g.save(); g.rotate(angle); const half = x => 9 * (1 - .78 * (1 - h) * Math.exp(-((x / 26) ** 2)));
+  for (const s of [-1, 1]) {
+    g.save(); g.translate(s * split * 70, split * split * 26); g.rotate(s * split * .35); const from = 0, to = 150; g.beginPath(); for (let x = from; x <= to; x += 6) g.lineTo(s * x, -half(x) + Math.sin(x * .09 + slide * .2) * shake); for (let x = to; x >= from; x -= 6) g.lineTo(s * x, half(x) + Math.sin(x * .09 + slide * .2) * shake); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0008'; g.stroke();
+    g.save(); g.clip(); g.lineWidth = 3; g.strokeStyle = '#0004'; g.beginPath(); for (let i = -1; i < 12; i++) { const x = s * 14 * i + ((slide % 14) + 14) % 14; g.moveTo(x - 6, -10); g.lineTo(x + 6, 10); } g.stroke(); g.restore();
+    g.lineWidth = 2; g.strokeStyle = col; const n = Math.round((1 - h) * 7) + (split ? 5 : 0); for (let i = 0; i < n; i++) { const x = s * (split ? 2 : 6 + i * 5), y = i % 2 ? 1 : -1; g.beginPath(); g.moveTo(x, y * half(x) * .6); g.quadraticCurveTo(x - s * 8, y * (13 + i * 2), x - s * (12 + i * 3), y * (15 + (i * 7) % 12)); g.stroke(); } g.restore(); // loose fibres
+  }
+  g.restore();
+}
+function showLens(dt) {
+  const L = lens, me = match?.me, f = match && state.on && !state.wait && match.fightOf(me), r = !f && match && state.on && !state.wait && match.rub, k = state.k, now = f || r; L.snap = Math.max(0, L.snap - dt);
+  if (now && !L.snap) {
+    const i = f ? (f.a === me ? f.b : f.a).i - 1 : extras.indexOf(r.x), their = f ? rivals[i].dor : others[i].dor, line = f ? match.dorOf(f.a === me ? f.b : f.a) : r.x.line, mine = match.dorOf(me);
+    L.a = slope(mine, now.at); L.b = slope(line, now.at); const d = Math.atan(Math.tan(L.b - L.a)); if (Math.abs(d) < .6) L.b = L.a + (d < 0 ? -.6 : .6); /* a narrow X is opened a little, so that it can be seen */ L.col = f ? '#' + new THREE.Color(DOR_COL[i + 1]).getHexString() : '#b9b4c6'; L.mine = clamp(k.str, 0, 1); L.foe = clamp(f ? (f.a === me ? f.b : f.a).k.str : r.x.hp, 0, 1); L.rib = their; L.at = now.at; L.over = (f ? k.above : r.above) > 0;
+    L.slide += clamp(k.drawn - L.was, 0, .2) * 420 - state.input.slack * dt * 260; L.theirs += (f && (f.a === me ? f.b : f.a).input.pull ? 190 : 30) * dt; const q = onScreen(dirOf(now.at.az, now.at.el).multiplyScalar(60)); if (!L.on) L.side = q.x > W * .5 ? -1 : 1; const x = clamp(q.x + L.side * (H > W ? 92 : 170), 66, W - 66), y = clamp(q.y - 20, H > W ? 150 : 70, Math.max(75, H * .32)) /* above the big words */, e = L.on ? 1 - Math.exp(-dt * 9) : 1; L.x += (x - L.x) * e; L.y += (y - L.y) * e;
+  }
+  L.was = k.drawn; L.on = clamp(L.on + (now || L.snap ? dt * 6 : -dt * 5), 0, 1); L.zoom += ((now || L.snap ? 1 : 0) - L.zoom) * (1 - Math.exp(-dt * 3)); L.c.hidden = !L.on; if (!L.on) return;
+  L.c.style.transform = `translate(${L.x}px,${L.y}px) scale(${.5 + .5 * L.on})`; L.c.style.opacity = L.on; const g = L.g, gone = L.snap ? 1 - Math.pow(L.snap / .9, 2) : 0, rub = now ? Math.min(1, k.q + .15) : 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 264, 264); g.translate(132, 132); g.save(); g.beginPath(); g.arc(0, 0, 126, 0, 7); g.fillStyle = '#0d1622e0'; g.fill(); g.clip(); g.translate((Math.random() - .5) * 5 * rub, (Math.random() - .5) * 5 * rub);
+  const own = () => strand(g, L.a, '#f4f0f6', L.slide, L.mine, L.lost ? gone : 0, rub * 2), other = () => strand(g, L.b, L.col, L.theirs, L.foe, L.lost ? 0 : gone, rub * 2); if (L.over) { other(); own(); } else { own(); other(); }
+  if (now && k.q > .15 || L.snap > .65) for (let i = 0; i < 7; i++) { const a = Math.random() * 7, d = 8 + Math.random() * 42; g.fillStyle = i % 2 ? '#ffd25a' : '#fff3c4'; g.fillRect(Math.cos(a) * d, Math.sin(a) * d, 5, 5); }
+  g.restore(); g.beginPath(); g.arc(0, 0, 126, 0, 7); g.lineWidth = 5; g.strokeStyle = '#ffd675'; g.stroke();
+}
+// when a dor snaps, its lower part falls back towards the hand that held it
+const stub = { r: new Ribbon(20, 0xffffff, scene, 6), from: null, age: 9 }; stub.r.m.visible = false; stub.r.m.material.transparent = true;
+function snapped(e) { // the cut that just happened was yours or hit you
+  const L = lens; if (!L.at) return; L.snap = .9; L.lost = e.l === match.me; if (L.lost) L.mine = .05; else L.foe = .05; const rib = L.lost ? dor : L.rib, n = dirOf(L.at.az, L.at.el); if (!rib) return; let best = 1e9, b = 1; rib.pts.forEach((q, j) => { const d = tmp.copy(q).sub(cam.position).angleTo(n); if (j && d < best) { best = d; b = j; } });
+  stub.from = Array.from({ length: 21 }, (_, i) => { const x = i / 20 * b, j = Math.min(b - 1, Math.floor(x)); return rib.pts[j].clone().lerp(rib.pts[j + 1], x - j); }); stub.age = 0; stub.r.m.material.color.copy(rib.m.material.color); L.at = null;
+}
+function placeStub(dt) {
+  const s = stub; s.age += dt; const on = !!s.from && s.age < 1.6; s.r.m.visible = on; if (!on) return; const far = s.from[20].distanceTo(s.from[0]), a = s.age; s.from.forEach((p, i) => { const u = i / 20; s.r.pts[i].copy(p).lerp(s.from[0], u * Math.min(.6, a * .45)); s.r.pts[i].y -= far * .22 * u * u * a * a; s.r.pts[i].x += Math.sin(u * 14 - a * 13) * far * .02 * u * Math.exp(-a); }); s.r.m.material.opacity = Math.min(1, (1.6 - a) * 1.6); s.r.draw(cam.position, () => .0009);
+}
 function tryCatch(x, y) { // a tap on a falling kite
   let best = null, gap = Math.max(52, H * .15); match.falling.forEach(f => { if (f.owner === match.me) return; const q = onScreen(dirOf(f.az, f.el).multiplyScalar(f.L)), d = Math.hypot(q.x - x, q.y - y); if (q.ok && d < gap) { gap = d; best = f; } }); return !!best && match.grab(match.me, best);
 }
@@ -250,7 +284,7 @@ function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
     crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.f.az, e.f.el); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
-    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે!', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો` + (e.bonus ? '   સળંગ ત્રણ! 🎉' : ''), 'win'); else if (e.l === me) { winding = false; pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો`, 'lose'); touch = null; state.input.slack = 0; };
+    if (e.l === me) buzz([90, 50, 160]); if (e.w === me || e.l === me) snapped(e); const later = (...a) => setTimeout(() => { if (state.on) pop(...a); }, 380); /* first you see the dor snap */ if (e.w === me && e.x && !e.bonus) later('કાયપો છે!', '', 'win little'); else if (e.w === me) later('કાયપો છે!', `${who} પતંગ કાપ્યો` + (e.bonus ? '   સળંગ ત્રણ! 🎉' : ''), 'win'); else if (e.l === me) { winding = false; later('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો`, 'lose'); touch = null; state.input.slack = 0; };
     if (e.w === me && ++caughtTip < 4) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '', 'win little'); sound.chime(); } }
   else if (e.type === 'strain') { tip('⚠️ પવન જોરમાં છે! ધીમે ખેંચો કે <b>ઢીલ આપો</b>', 2.5); buzz([60, 40, 60]); }
@@ -359,7 +393,7 @@ function step(dt, t) {
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) { online.relay(e); happen(e); } if (state.on) online.frame(dt);
     const away = net.lost; $('lost').hidden = !away; if (away) $('lost').textContent = net.away ? 'ફરી જોડાય છે…' : (net.names[0] || 'મિત્ર') + ' ના ફોનની રાહ જોવાય છે…';
   }
-  place(dt, t); pointNose(); showGap(); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
+  place(dt, t); pointNose(); showGap(); showLens(dt); placeStub(dt); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
 function draw() { renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(hands, handCam); }
 function loopFrame(now) {
