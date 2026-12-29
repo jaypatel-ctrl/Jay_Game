@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<title>મનની વાત · Mann ni Vaat</title>
+<meta name="description" content="A guessing game for 2 friends, each on their own phone. Gujarati, Hindi and English.">
+<meta property="og:title" content="મનની વાત · Mann ni Vaat">
+<meta property="og:description" content="રમવા માટે લિંક ખોલો. ખાતાની જરૂર નથી. Tap to join, no account needed.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#2c2336">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%236d5fa8'/%3E%3Cpath d='M7 4h10a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H9a4 4 0 0 1-6-4V8a4 4 0 0 1 4-4Z' fill='%23fff'/%3E%3Ccircle cx='7' cy='18' r='1.800' fill='%23fff'/%3E%3Ccircle cx='4' cy='21' r='1.100' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Eczar:wght@700&family=Mukta+Vaani:wght@400;700&family=Mukta:wght@400;700&family=Rasa:wght@700&display=swap">
+<style>
+/* Only words and places. All colours of surfaces are painted by look.js, which explains why. */
+:root{color-scheme:only dark;--soft:#d3dde3;--line:#ffffff2b;--ring:#ffc65c;--hit:#a9ecc0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:#2c2336}
+body{margin:0;position:relative;color:#fff;font:17px/1.45 'Mukta Vaani',Mukta,'Noto Sans Gujarati','Noto Sans Devanagari',sans-serif;overflow-x:clip}
+#paper,dialog canvas{position:absolute;left:0;top:0;pointer-events:none}
+#app{position:relative;max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:12px 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.ink{opacity:0}
+h1,h2{font-family:Rasa,Eczar,'Noto Serif Gujarati',serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(58px,19vw,92px);text-align:center;letter-spacing:-.01em;line-height:1.35}h2{font-size:32px}
+p{margin:0}.mid{text-align:center}.soft{color:var(--soft)}.err{min-height:1.45em;text-align:center;font-weight:700}
+button,input,select{font:inherit;color:#fff;background:none;border:0}
+button{min-height:46px;padding:8px 16px;cursor:pointer;touch-action:manipulation;line-height:1.25;-webkit-tap-highlight-color:#ffffff40}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ring);outline-offset:2px;border-radius:14px}
+button:disabled{color:#ffffff80;cursor:default}
+.go,.gold,[aria-pressed=true]{font-weight:700}
+.go{font-size:21px;min-height:58px;width:100%}
+input,select{width:100%;min-height:50px;padding:6px 14px}
+option{background:#22323e;color:#fff}
+input::placeholder{color:var(--soft);opacity:1}
+input.code{text-transform:uppercase;letter-spacing:.25em}
+label{display:grid;gap:4px}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.langs{display:flex;gap:7px;margin-inline-start:auto}.langs button{padding:6px 12px}
+.stack{position:relative;display:grid;gap:12px}.fill{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.box{padding:14px 16px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+summary::after{content:'+';margin-inline-start:auto;font-size:26px;line-height:1}details[open] summary::after{content:'–'}
+details ul{margin:0 0 8px;padding-inline-start:20px;display:grid;gap:6px}
+.looks{display:flex;align-items:center;justify-content:center;gap:10px}.looks button{width:46px;padding:0}
+
+.face{flex:none;width:36px;height:36px;display:grid;place-items:center;font-weight:700}
+.people{list-style:none;margin:0;padding:4px 10px 4px 14px;display:grid}
+.people li{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}.people li:last-child{border:0}
+.people b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code-big{font:700 42px/1.1 Rasa,serif;letter-spacing:.14em;text-align:center}
+.info{flex:1;line-height:1.25}.info b{display:block;font-size:20px}
+h3{margin:0;font-size:17px}
+.warn{padding:8px 14px;text-align:center}.pad{padding:12px 16px}
+
+/* thoughts */
+.art{display:grid;grid-template-columns:1fr 1fr;gap:14px}.art>div{display:grid;gap:0;align-content:start}
+.think{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;padding:14px 16px;min-height:104px;text-align:center;margin-bottom:30px}
+.think .ink{display:block;overflow:hidden;white-space:nowrap}.lab{font-size:15px;line-height:22px}.big{font-size:32px;line-height:46px}
+.art .think{padding:12px 10px}.art .big{font-size:26px}.art [data-side=right]+*{justify-self:end}
+.own{position:relative;display:grid}.own .think{width:100%;min-height:112px}.own>.face{position:absolute;left:0;bottom:-2px}
+.who{display:flex;align-items:center;gap:8px;max-width:100%}.who span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* asking and answering */
+.row{display:flex;gap:8px}.row input{flex:1}.even>*{flex:1}.row .go{font-size:18px}
+.said{font-size:24px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three :last-child{grid-column:1/-1}
+.tags{display:flex;flex-wrap:wrap;gap:8px}.tags button{min-height:44px;padding:6px 13px;font-size:16px}.tags span{padding:9px 4px}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}.cat{display:flex;align-items:center;gap:10px;text-align:start;min-height:52px}.cat span{font-size:23px}
+.cash{font-size:24px;font-weight:700;text-align:center}.units{display:flex;gap:6px}.units button{flex:1 1 auto;padding:6px 5px;font-size:14px;white-space:nowrap}
+.known{text-align:center;font-weight:700;padding:10px 14px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:2px}.log li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 10px;border-bottom:1px solid var(--line)}
+.q{flex:1 1 150px;overflow-wrap:anywhere}.ans{flex:none;padding:2px 13px;font-weight:700;font-size:16px}.mark{flex:none;min-height:44px;padding:4px 12px;font-size:15px}
+.picks{display:grid;gap:8px}.picks .go{font-size:18px;min-height:46px}
+dialog{border:0;border-radius:22px;background:#2b3c48;color:#fff;width:min(540px,calc(100vw - 24px));max-height:88dvh;padding:18px;overflow:auto}dialog::backdrop{background:#0b1015c7}
+@media (max-height:700px){#app{gap:10px;padding-top:8px}.fill{gap:14px}.go{min-height:52px}h1{font-size:clamp(48px,16vw,80px)}}
+</style>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<script src="peerjs-1.5.5.min.js"></script>
+<script src="rules.js?v=1"></script>
+<script src="words.js?v=1"></script>
+<script src="text.js?v=1"></script>
+<script src="online.js?v=1"></script>
+<script src="look.js?v=1"></script>
+<script src="screen.js?v=1"></script>
+</body>
+</html>
