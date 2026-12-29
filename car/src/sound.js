@@ -1,0 +1,90 @@
+// Car sounds and the radio. The four songs are written for this game and played by code; a player's own songs come from their phone and never leave it.
+const N = { S: 0, r: 1, R: 2, g: 3, G: 4, m: 5, M: 6, P: 7, d: 8, D: 9, n: 10, N: 11 }, CH = { I: [0, 4, 7], ii: [2, 5, 9], IV: [5, 9, 12], V: [7, 11, 14], vi: [-3, 0, 4], i: [0, 3, 7], III: [3, 7, 10], iv: [5, 8, 12], v: [7, 10, 14], VI: [-4, 0, 3], VII: [-2, 2, 5] };
+// One token is an eighth note: a sargam letter, , lower, ' higher, - hold, . rest, a/b two quick notes. | is only for reading.
+const SONGS = [
+  { n: 'પહાડી રસ્તો', bpm: 108, root: 262, beat: 'D.tkD.t.|D.tkDkt.', parts: [
+    { v: 'santoor', c: 'I vi IV V', m: "G/P D/P G/P D/P S'/D P/D S'/D P | G/P D/P G/P D S' - D - | D/S' R'/S' D/S' R'/S' D/P G/P D P | R/G P/G R/G P/G R - . ." },
+    { v: 'flute', c: 'I vi IV V I vi V I', m: 'P, - D, - S - - R | G - - R G - - - | R - S - D, - S - | R - - - - - . . | P, - D, - S - - R | G - P - G - R - | S - R - D, - P, - | S - - - - - . .' },
+    { v: 'flute', c: 'I vi IV V I vi V I', m: 'P, - D, - S - - R | G - - P G/P G R - | R - S - D, - S - | R - G - R - . . | P, - D, - S - - R | G - P - D - P - | G - R - S - D, R | S - - - - - . .', x: 1 },
+    { v: 'strings', c: 'I IV IV I vi I V V', m: "G - P - P - D P | D - S' - - - D - | S' - R' - S' - D - | P - - - - - . . | D - D S' D - P - | G - P - D P G - | R - G - R - S - | R - - - - - . .", x: 1 }] },
+  { n: 'ઢોલ ધમાકો', bpm: 156, root: 247, beat: 'D.kkD.k.|DkkkD.tk', clap: 1, parts: [
+    { v: 'tumbi', c: 'I I VII I', m: "S' S' n D P - P - | m P D P m G R - | G G m P m G R S | R - R - S - . ." },
+    { v: 'harmonium', c: 'I IV VII I I IV VII I', m: "P - P D P - m G | m - m P m - G R | G - m - R - G - | S - - - . S R G | P - P D n - D P | D - D n D - P m | G - m P m G R - | S - - - . . . .", x: 1 },
+    { v: 'shehnai', c: 'I VII IV I I VII IV I', m: "S' - S' - R' S' n - | D - n - S' - - - | n - D - P - m - | P - - - - - . . | S' - R' - G' R' S' - | n - S' - n D P - | m - P - D P m G | S - - - - - . .", x: 1 }] },
+  { n: 'બરફની રાત', bpm: 82, root: 233, beat: 'D..tk.t.|D.k.D.t.', soft: 1, parts: [
+    { v: 'santoor', c: 'i VI III VII', m: "S g P S' P g P g | d, S g d g S g S | g P n g' n P n P | n, R m n m R m R" },
+    { v: 'flute', c: 'i VI iv v III VI v i', m: "P - - d P - m - | g - - m g - R - | S - R - g - m - | P - - - - - . . | n - - S' n - d - | P - - d P - m - | g - m - R - - n, | S - - - - - . ." },
+    { v: 'strings', c: 'III VII VI v iv i v i', m: "g' - - R' S' - n - | R' - - S' n - - - | S' - n - d - P - | n - - - P - . . | d - - P m - P - | g - m - P - - - | m - g - R - n, - | S - - - - - . .", x: 1 }] },
+  { n: 'મુસાફર', bpm: 136, root: 220, beat: 'D.tkD.tk|D.tkDkDk', clap: 1, parts: [
+    { v: 'harmonium', c: 'i i iv v', m: "S - S R g - R - | g - m - P - - - | P d P m g - m - | R - - - - - . ." },
+    { v: 'harmonium', c: 'i VII VI v i VII v i', m: "P - P - d P m - | m - m - P m g - | g - m - d - P - | P - - - - - . . | S' - n - d - P - | n - d - P - m - | m P m g R - g R | S - - - - - . .", x: 1 },
+    { v: 'shehnai', c: 'i iv VII III iv i v i', m: "S' - - - n - S' - | R' - S' - n - d - | n - - - d - P - | P - - - - - . . | d - d n d - P - | P - d - P - m g | R - g - m - g R | S - - - - - . .", x: 1 }] },
+];
+const parse = m => { const k = m.replace(/\|/g, ' ').trim().split(/\s+/); return k.map((t, i) => { if (t === '-' || t === '.') return 0; let l = 1; while (k[i + l] === '-') l++; return { l, f: t.split('/').map(q => N[q[0]] + (q[1] === "'" ? 12 : q[1] === ',' ? -12 : 0)) }; }); };
+for (const s of SONGS) for (const p of s.parts) { p.notes = parse(p.m); p.chords = p.c.split(' ').map(c => CH[c]); if (p.notes.length !== p.chords.length * 8) throw Error(s.n + ' ' + p.notes.length); }
+export const BUILTIN = SONGS.map(s => s.n);
+
+export class Sound {
+  ctx = null; loud = .8;
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; } try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const c = this.ctx; c.resume(); this.out = c.createGain(); const lim = c.createDynamicsCompressor(); this.out.connect(lim); lim.connect(c.destination);
+    this.radio = c.createGain(); this.radio.gain.value = .62; const warm = c.createBiquadFilter(); warm.type = 'highshelf'; warm.frequency.value = 5200; warm.gain.value = -5; this.radio.connect(warm); warm.connect(this.out); this.sfx = c.createGain(); this.sfx.gain.value = .8; this.sfx.connect(this.out);
+    const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
+    const room = c.createBuffer(2, c.sampleRate * 1.7, c.sampleRate); for (let k = 0; k < 2; k++) { const q = room.getChannelData(k); let lp = 0; for (let i = 0; i < q.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * .45; q[i] = lp * (1 - i / q.length) ** 3.2; } } const rev = c.createConvolver(); rev.buffer = room; this.echo = c.createGain(); this.echo.gain.value = .5; this.echo.connect(rev); rev.connect(this.radio);
+    const pl = c.createBuffer(1, c.sampleRate * 1.6, c.sampleRate), q = pl.getChannelData(0), per = Math.round(c.sampleRate / 330); for (let i = 0; i < q.length; i++) q[i] = i < per ? Math.random() * 2 - 1 : (q[i - per] + q[i - per + 1]) * .4985; this.string = pl; this.stringF = c.sampleRate / (per + .5);
+    const loop = (type, f, Q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const k = c.createBiquadFilter(); k.type = type; k.frequency.value = f; k.Q.value = Q; const g = c.createGain(); g.gain.value = 0; s.connect(k); k.connect(g); g.connect(this.sfx); s.start(0, Math.random()); return { k, g: g.gain, f: k.frequency }; };
+    this.wind = loop('bandpass', 420, .6); this.roll = loop('lowpass', 260, .4); this.snow = loop('bandpass', 1300, .8); this.skid = loop('bandpass', 1750, 6);
+    const g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 1.5; this.eng = [[1, 'sawtooth', .5], [.5, 'square', .28], [1.503, 'sawtooth', .16]].map(([m, t, v]) => { const o = c.createOscillator(), a = c.createGain(); o.type = t; o.frequency.value = 40 * m; a.gain.value = v; o.connect(a); a.connect(f); o.start(); return { o, m }; }); f.connect(g); g.connect(this.sfx); this.engG = g.gain; this.engF = f.frequency; this.rev = .2;
+  }
+  car(k, on, inside) { // every frame: engine, wind, tyres
+    if (!this.ctx) return; const t = this.ctx.currentTime, sp = Math.hypot(k.u, k.v), gear = sp < 5 ? 0 : sp < 9.5 ? 1 : sp < 15 ? 2 : 3, low = [0, 4, 8, 13][gear], top = [6, 11, 17, 28][gear], want = .16 + .62 * Math.max(0, (sp - low * .55) / (top - low * .55)) + k.spin * .45 + k.gas * .08; this.rev += (Math.min(1.1, want) - this.rev) * .12; const f = 26 + this.rev * 78, set = (p, v, s = .06) => p.setTargetAtTime(on ? v : 0, t, s);
+    for (const e of this.eng) e.o.frequency.setTargetAtTime(f * e.m, t, .04); this.engF.setTargetAtTime(160 + this.rev * 420 + k.gas * 320, t, .06); set(this.engG, .16 + k.gas * .13); set(this.wind.g, .02 + Math.min(.2, sp * .008) + (1 - k.mu) * .05, .2); this.wind.f.setTargetAtTime(300 + sp * 22 + Math.sin(t * .7) * 90, t, .3); const white = Math.max(0, 1 - (k.mu - .3) / .5), slide = Math.max(k.lock, k.spin * .8, Math.min(1, k.slip * 2.6)) * Math.min(1, sp / 4); set(this.roll.g, Math.min(.5, sp * .028) * (1 - white * .4)); set(this.snow.g, white * (Math.min(.07, sp * .006) + slide * .3) * (.8 + .2 * Math.sin(t * 31))); set(this.skid.g, (1 - white) * Math.max(0, slide - .25) * .32); this.skid.f.setTargetAtTime(1500 + slide * 400 + Math.sin(t * 40) * 60, t, .03);
+  }
+  tone(f, t, len, type, v, f2, to = this.sfx) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g); g.connect(to); o.start(t); o.stop(t + len + .02); }
+  hit(t, len, f, v, to = this.sfx) { const c = this.ctx, s = c.createBufferSource(), k = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = 1.1; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(k); k.connect(g); g.connect(to); s.start(t, Math.random()); s.stop(t + len); }
+  crash(p, soft) { if (!this.ctx) return; const t = this.ctx.currentTime, v = Math.min(1, p / 8); this.tone(120, t, .3, 'sine', .7 * v, 38); this.hit(t, soft ? .35 : .22, soft ? 420 : 900, .9 * v); if (!soft) { this.hit(t + .02, .3, 3200, .35 * v); this.tone(640, t, .2, 'triangle', .12 * v, 410); } }
+  horn(truck) { if (!this.ctx) return; const t = this.ctx.currentTime; (truck ? [[392, 0], [494, .16], [587, .32], [494, .48], [587, .64]] : [[440, 0], [440, .3]]).forEach(([f, d]) => { this.tone(f, t + d, truck ? .17 : .22, 'sawtooth', .13); this.tone(f * 1.26, t + d, truck ? .17 : .22, 'square', .07); }); }
+  chime(up = 1) { if (this.ctx) (up ? [660, 880, 1320] : [520, 390, 262]).forEach((f, i) => this.tone(f, this.ctx.currentTime + i * .1, .35, 'triangle', .22)); }
+  sleep(h) { if (this.ctx) h ? this.ctx.suspend() : this.ctx.resume(); }
+  // ---- the songs
+  bus(v, wet) { const c = this.ctx, g = c.createGain(); g.gain.value = v; g.connect(this.radio); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.echo); } return g; }
+  tune(i) { this.song = i; this.pos = 0; this.when = this.ctx ? this.ctx.currentTime + .15 : 0; if (this.now) { const g = this.now, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, .05); setTimeout(() => g.disconnect(), 700); } this.now = null; if (i === null || !this.ctx) return; const c = this.ctx; this.now = c.createGain(); this.now.connect(this.radio); }
+  music() { // called often: writes the next notes a little ahead
+    if (this.song === null || this.song === undefined || !this.ctx || !this.now) return; const c = this.ctx, s = SONGS[this.song], q = 30 / s.bpm; if (this.when < c.currentTime) this.when = c.currentTime + .05; const real = this.radio;
+    while (this.when < c.currentTime + .35) { const len = s.parts.reduce((a, p) => a + p.notes.length, 0); let i = this.pos % len, p = s.parts[0]; for (const w of s.parts) { if (i < w.notes.length) { p = w; break; } i -= w.notes.length; } const first = this.pos < s.parts[0].notes.length, at = this.when; this.radio = this.now; try { this.write(s, p, i, at, q, first); } finally { this.radio = real; } this.pos++; this.when += q; }
+  }
+  write(s, p, i, t, q, first) {
+    const n = p.notes[i], ch = p.chords[i >> 3], e = i % 8, low = s.root / 4; if (n) n.f.forEach((f, k) => { const l = n.f.length > 1 ? q / n.f.length : q * n.l; this.voice(p.v, s.root * 2 ** (f / 12), t + k * q / n.f.length, l, n.f.length > 1 ? .8 : 1); if (p.x && p.v !== 'santoor') this.voice('santoor', s.root * 2 ** (f / 12 + 1), t + k * q / n.f.length, .4, .25); });
+    if (e === 0) { for (const k of ch) this.voice('pad', s.root / 2 * 2 ** (k / 12), t, q * 8, s.soft ? 1.15 : .8); } const bass = [0, null, null, 0, 2, null, s.clap ? 0 : null, null][e]; if (bass !== null && bass !== undefined) { const f = low * 2 ** ((ch[bass] + (ch[bass] < 0 ? 12 : 0)) / 12); this.tone(f, t, q * 2.4, 'triangle', .3, 0, this.radio); this.tone(f * 2, t, q * 1.2, 'sine', .1, 0, this.radio); }
+    if (p.x && !s.soft && e % 2) for (const k of ch) this.voice('pluck', s.root * 2 ** (k / 12), t + (k & 1) * .012, .2, .3); if (first && i < 16) return; const h = s.beat.replace('|', '')[i % 16], v = s.soft ? .6 : 1, r = this.radio;
+    if (h === 'D') { this.tone(92, t, .3, 'sine', .62 * v, 62, r); this.tone(165, t, .07, 'triangle', .25 * v, 95, r); this.hit(t, .025, 1100, .16 * v, r); } if (h === 't') { this.tone(415, t, .1, 'triangle', .2 * v, 380, r); this.hit(t, .05, 2600, .15 * v, r); } if (h === 'k') { this.tone(300, t, .05, 'triangle', .13 * v, 250, r); this.hit(t, .035, 3600, .1 * v, r); }
+    if (p.x) { this.hit(t, .035, 8200, e % 2 ? .05 : .09, r); if (s.clap && (e === 2 || e === 6)) { this.hit(t, .09, 1500, .26, r); this.hit(t + .013, .1, 1900, .2, r); } if (e === 4 && i % 16 > 8) this.hit(t, .12, 9500, .07, r); } if (i === 0) this.hit(t, .9, 6500, .1, r);
+  }
+  voice(kind, f, t, len, v) {
+    const c = this.ctx, g = c.createGain(), end = t + len; let into = g; const wet = c.createGain(); g.connect(this.radio); wet.gain.value = .35; g.connect(wet); wet.connect(this.echo); const osc = (type, m, a, vib, glide) => { const o = c.createOscillator(), k = c.createGain(); o.type = type; if (glide) { o.frequency.setValueAtTime(f * m * glide, t); o.frequency.exponentialRampToValueAtTime(f * m, t + .07); } else o.frequency.value = f * m; k.gain.value = a; o.connect(k); k.connect(into); if (vib) { const l = c.createOscillator(), d = c.createGain(); l.frequency.value = 5.4; d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(f * m * vib, t + .35); l.connect(d); d.connect(o.frequency); l.start(t); l.stop(end + .4); } o.start(t); o.stop(end + .4); };
+    const shape = (a, peak, sus, rel) => { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak * v, t + a); g.gain.setTargetAtTime(sus * v, t + a, .12); g.gain.setTargetAtTime(.0001, end - .02, rel); }, filter = (type, hz, Q) => { const k = c.createBiquadFilter(); k.type = type; k.frequency.value = hz; k.Q.value = Q; k.connect(g); into = k; };
+    if (kind === 'santoor' || kind === 'tumbi' || kind === 'pluck') { const s = c.createBufferSource(); s.buffer = this.string; s.playbackRate.value = f / this.stringF; g.gain.setValueAtTime((kind === 'santoor' ? .3 : kind === 'tumbi' ? .42 : .13) * v, t); g.gain.setTargetAtTime(.0001, t + (kind === 'santoor' ? .5 : .16), kind === 'santoor' ? .3 : .07); s.connect(g); s.start(t); s.stop(t + 1.5); if (kind === 'tumbi') osc('square', 1, .05); }
+    else if (kind === 'flute') { shape(.06, .27, .22, .07); osc('sine', 1, 1, .009, .965); osc('sine', 2, .2, .009, .965); osc('triangle', 3, .05); this.hit(t, .12, f * 3, .03, this.radio); }
+    else if (kind === 'shehnai') { shape(.035, .16, .13, .05); filter('bandpass', 1450, .75); osc('sawtooth', 1, .8, .011, .95); osc('sawtooth', 1.004, .5, .011, .95); }
+    else if (kind === 'harmonium') { shape(.03, .13, .11, .05); filter('lowpass', 2300, .8); osc('sawtooth', 1, .55); osc('sawtooth', 1.005, .45); osc('square', .5, .3); osc('sawtooth', 2.002, .2); }
+    else if (kind === 'strings') { shape(.09, .13, .12, .1); filter('lowpass', 2600, .5); osc('sawtooth', 1, .5, .007, .97); osc('sawtooth', .996, .45, .006, .97); osc('sawtooth', 2.003, .25, .008, .97); }
+    else { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.034 * v, t + .25); g.gain.setTargetAtTime(.0001, end - .15, .16); filter('lowpass', 1050, .4); osc('sawtooth', 1, .6); osc('sawtooth', 1.006, .6); }
+  }
+}
+// ---- the player's own songs, kept in this browser only
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('gaadi-songs', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const ask = async (mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('s', mode), r = f(t.objectStore('s')); t.oncomplete = () => { ok(r.result); d.close(); }; t.onerror = t.onabort = () => { no(t.error); d.close(); }; }); };
+export class Radio {
+  own = []; i = 0; on = true; urls = null; onchange = () => { };
+  constructor(sound) { this.sound = sound; this.el = new Audio(); this.el.volume = .85; this.el.onended = () => this.next(1); this.el.onerror = () => { if (this.current.own && this.on && this.el.src) { this.bad = this.current.name; this.next(1); } }; }
+  async load() { try { const [v, k] = [await ask('readonly', s => s.getAll()), await ask('readonly', s => s.getAllKeys())]; this.own = v.map((f, i) => ({ key: k[i], name: f.name, file: f.file, own: 1 })); } catch { } this.onchange(); }
+  get list() { return [...this.own, ...BUILTIN.map((name, tune) => ({ name, tune }))]; } get current() { return this.list[this.i % this.list.length]; }
+  async add(files) { const good = [...files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(f.name)); let kept = true; const at = this.own.length; for (const f of good) { const e = { name: f.name.replace(/\.[^.]+$/, '').slice(0, 80), file: f, own: 1 }; try { e.key = await ask('readwrite', s => s.add({ name: e.name, file: f })); } catch { kept = false; } this.own.push(e); } if (good.length) { this.i = at; this.on = true; if (this.playing) this.play(); } this.onchange(); return { n: good.length, kept }; }
+  async remove(k) { const e = this.own[k]; if (!e) return; const cur = this.current; this.own.splice(k, 1); this.i = Math.max(0, this.list.findIndex(x => x === cur || x.tune !== undefined && x.tune === cur.tune)); if (e.key !== undefined) try { await ask('readwrite', s => s.delete(e.key)); } catch { } if (cur === e && this.playing) this.play(); this.onchange(); }
+  play() { this.playing = true; this.sound.tune(null); this.el.pause(); if (this.urls) { URL.revokeObjectURL(this.urls); this.urls = null; } const c = this.current; if (this.on) { if (c.own) { this.el.src = this.urls = URL.createObjectURL(c.file); this.el.play().catch(() => { }); } else this.sound.tune(c.tune); } this.onchange(); }
+  next(d) { const n = this.list.length; this.i = (this.i + d + n) % n; this.on = true; this.play(); }
+  pick(i) { this.i = i; this.on = true; this.play(); }
+  toggle() { this.on = !this.on; if (this.current.own && this.urls) { this.on ? this.el.play().catch(() => { }) : this.el.pause(); this.onchange(); } else this.play(); }
+  stop() { this.playing = false; this.sound.tune(null); this.el.pause(); }
+  sleep(h) { if (!this.playing || !this.on || !this.current.own) return; h ? this.el.pause() : this.el.play().catch(() => { }); }
+}

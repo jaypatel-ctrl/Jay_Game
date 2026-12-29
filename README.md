@@ -5,6 +5,7 @@ https://jaypatel-ctrl.github.io/Jay_Game/
 - `kite/`: 3D kite fight, with friends online or computer players, https://jaypatel-ctrl.github.io/Jay_Game/kite/
 - `kite-3d/`: only sends old links on to `kite/`. Its `version.txt` must stay: it makes phones with an old copy load the new address
 - `snow/`: Snow Fight 3D, with friends or computer players, https://jaypatel-ctrl.github.io/Jay_Game/snow/
+- `car/`: drive a car up a snowy mountain road, 1 player, https://jaypatel-ctrl.github.io/Jay_Game/car/
 - `Chhupo_Rustam/`: Chhupo Rustam word game, https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 - `Kachuful/`: Kachuful (Judgement) card game, https://jaypatel-ctrl.github.io/Jay_Game/Kachuful/
 
