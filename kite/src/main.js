@@ -250,11 +250,11 @@ function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
     crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.f.az, e.f.el); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
-    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે! +૧૦', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { winding = false; pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; };
-    if (e.w === me && ++caughtTip < 4) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
-  } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } }
+    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે!', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો` + (e.bonus ? '   સળંગ ત્રણ! 🎉' : ''), 'win'); else if (e.l === me) { winding = false; pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો`, 'lose'); touch = null; state.input.slack = 0; };
+    if (e.w === me && ++caughtTip < 4) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો</b>', 5);
+  } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '', 'win little'); sound.chime(); } }
   else if (e.type === 'strain') { tip('⚠️ પવન જોરમાં છે! ધીમે ખેંચો કે <b>ઢીલ આપો</b>', 2.5); buzz([60, 40, 60]); }
-  else if (e.type === 'broke' && e.p !== me || e.type === 'land' && e.p !== me) {} else if (e.type === 'broke') { pop(e.torn ? 'પતંગ ફાટ્યો!' : 'દોરી તૂટી!', 'જોરદાર પવનમાં બહુ ઝડપથી ખેંચ્યું −૩', 'lose'); sound.zing(); buzz([90, 50, 160]); touch = null; state.input.slack = 0; }
+  else if (e.type === 'broke' && e.p !== me || e.type === 'land' && e.p !== me) {} else if (e.type === 'broke') { pop(e.torn ? 'પતંગ ફાટ્યો!' : 'દોરી તૂટી!', 'જોરદાર પવનમાં બહુ ઝડપથી ખેંચ્યું', 'lose'); sound.zing(); buzz([90, 50, 160]); touch = null; state.input.slack = 0; }
   else if (e.type === 'land') { pop('પતંગ ઊતર્યો', 'નવી દોરી સાથે ફરી ચગે છે', 'little'); sound.flap(); winding = false; }
   else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'touch') { sound.zing(); buzz(30); } else if (e.type === 'free' && e.a === me) {} else if (e.type === 'end') finish(e.rank);
 }
@@ -266,7 +266,7 @@ function advice(k) {
   return good ? [up ? 'ઝડપી ખેંચ! ચાલુ રાખો' : windy(k) > .6 ? 'પવન સાથે ઢીલ! ચાલુ રાખો' : 'લાંબી ઢીલ! ચાલુ રાખો', 1] : [where + (up ? 'ઝડપથી ખેંચો ⬇' : 'ઝડપથી ઢીલ આપો ⬆'), k.act === 'still' ? -1 : 0];
 }
 function board() {
-  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); d.style.opacity = p.away ? .5 : ''; if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.innerHTML = `<i>✂️${gu(p.cuts)}</i> ${gu(p.score).replace('-', '−')}`; }); while (box.children.length > match.players.length) box.lastChild.remove();
+  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); d.style.opacity = p.away ? .5 : ''; if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = '✂️ ' + gu(p.cuts); }); while (box.children.length > match.players.length) box.lastChild.remove();
 }
 function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = (k.windX > 0 ? '→' : '←') + (k.wind > STRONG ? ' જોરદાર પવન' : k.wind < WEAK ? ' ધીમો પવન' : ''); if (k.wind < WEAK - .05 && !lullTold && !wait && lesson > 2) { lullTold = true; if (++lullTips < 4) tip('પવન ધીમો છે: નાના <b>ઠુમકા</b> મારો, પતંગ ઉપર રહેશે', 5); } else if (k.wind > WEAK + .1) lullTold = false; $('wind').classList.toggle('strong', k.wind > STRONG); $('reel').hidden = wait || k.up < 1; $('reel').classList.toggle('on', winding); $('clock').textContent = gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
@@ -276,9 +276,9 @@ function showHud() {
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
-  state.on = false; touch = null; $('replay').hidden = net.phase !== 'menu' && !net.host; $('hold').textContent = net.phase !== 'menu' && !net.host ? (net.names[0] || 'મિત્ર') + ' ફરી શરૂ કરે તેની રાહ જુઓ…' : ''; const top = rank[0], tie = rank.filter(p => p.score === top.score && p.cuts === top.cuts && p.lost === top.lost); $('hud').hidden = true; $('end').hidden = false; crowdU.joy.value = 1; sound.cheer(1); sound.quiet();
+  state.on = false; touch = null; $('replay').hidden = net.phase !== 'menu' && !net.host; $('hold').textContent = net.phase !== 'menu' && !net.host ? (net.names[0] || 'મિત્ર') + ' ફરી શરૂ કરે તેની રાહ જુઓ…' : ''; const top = rank[0], tie = rank.filter(p => p.cuts === top.cuts); $('hud').hidden = true; $('end').hidden = false; crowdU.joy.value = 1; sound.cheer(1); sound.quiet();
   $('who').textContent = tie.length > 1 ? 'બરાબરી! ' + tie.map(p => p.name).join(', ') : top.i === 0 ? '🏆 તમે જીત્યા!' : '🏆 ' + top.name + ' જીત્યા!'; const tb = $('rows'); tb.textContent = '';
-  rank.forEach((p, i) => { const tr = tb.insertRow(); if (p.i === 0) tr.className = 'me'; for (const v of [gu(i + 1), p.name, gu(p.cuts), gu(p.caught), gu(p.lost), gu(p.score).replace('-', '−')]) tr.insertCell().textContent = v; });
+  rank.forEach((p, i) => { const tr = tb.insertRow(); if (p.i === 0) tr.className = 'me'; for (const v of [gu(i + 1), p.name, gu(p.cuts), gu(p.caught), gu(p.lost)]) tr.insertCell().textContent = v; });
 }
 
 // ---- screen ----

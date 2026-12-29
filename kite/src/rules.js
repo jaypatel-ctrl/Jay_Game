@@ -1,6 +1,6 @@
 // The rules, without any drawing, so they can be tested alone and used by online rooms later.
 // Directions are degrees as seen from the first player's terrace: az right, el up. L is the length of the dor in metres.
-export const MIN = 28, MAX = 2400, CUT = 10, STREAK = 15, CATCH = 5, LOST = -3, NEW_KITE = 5, FALL = 12, BACK = 45, SAFE = .4, SIDE = 58, LEAN = 1.35;
+export const MIN = 28, MAX = 2400, CUT = 1, STREAK = 0, CATCH = 0, LOST = 0, /* the score is simply the number of kites cut (Jay, 29 December) */ NEW_KITE = 5, FALL = 12, BACK = 45, SAFE = .4, SIDE = 58, LEAN = 1.35;
 export const look = el => clamp(el - 22, -17, 30); // how high the player looks: the kite stays in the upper part of the picture and the city sinks below as it climbs
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (dt, tau) => 1 - Math.exp(-dt / tau);
 export const puff = t => Math.pow(Math.max(0, Math.sin(t * .61 + 2 * Math.sin(t * .23))), 7); // a short strong push of wind, every six seconds or so
