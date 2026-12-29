@@ -15,6 +15,7 @@ let opt = { cat: 'any' };
 let typed = [];       // the friends' names typed on this phone, shown to the other player in the room
 // host only
 let roster = [], nextId = 0; // { id, name, token, c: connection, on, seen, seat, wins, friends }
+let solo = false, botTimer = 0; // solo: the other player is the computer in bot.js, on this phone
 let G = null, locked = false, past = { r: 0, cat: '', used: {} };
 
 const SLICE = 3500; // PeerJS drops a message above about 16 KB, and a long round in Gujarati can reach that, so big ones go in parts
@@ -32,7 +33,8 @@ const newPeer = id => id ? new Peer(id, window.PEER_OPTS || {}) : new Peer(windo
 
 function leave() {
   clearTimeout(joinTimer); attempt++;
-  if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(localStorage, 'vaatRoom', null); keep(sessionStorage, 'vaatHost', null); } else post(link, { t: 'bye' });
+  clearTimeout(botTimer);
+  if (solo) solo = false; else if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(localStorage, 'vaatRoom', null); keep(sessionStorage, 'vaatHost', null); } else post(link, { t: 'bye' });
   keep(sessionStorage, 'vaatJoin', null);
   const old = peer; peer = link = null; if (old) setTimeout(() => old.destroy(), 150); // let the goodbye go out first
   roster = []; people = []; G = view = null; myId = -1; isHost = locked = false; phase = 'menu'; trouble = ''; opt = { cat: 'any' }; typed = []; past = { r: 0, cat: '', used: {} };
@@ -117,12 +119,21 @@ function act(seat, m) { // m.r and m.n: the round and move the phone was looking
   G.n++; if (G.ph === 'end' && m.k !== 'flag') roster.forEach(r => r.wins += G.won[r.seat] || 0); step();
 }
 function tell(r) {
-  if (!r) return;
+  if (!r || solo && r.id) return;
   const m = G ? { t: 'view', v: { ...viewFor(G, r.seat), wins: roster.map(q => q.wins), off: roster.map(q => q.on ? 0 : 1) } }
     : { t: 'room', people: roster.map(q => ({ id: q.id, name: q.name, wins: q.wins, friends: q.friends })), opt };
   if (r.id) post(r.c, m); else hear(structuredClone(m));
 }
-function step() { if (isHost) { saveRoom(); roster.slice().forEach(tell); } } // after every change: save and tell everyone
+function step() { // after every change: save and tell everyone
+  if (!isHost) return; if (!solo) saveRoom(); roster.slice().forEach(tell); clearTimeout(botTimer);
+  if (solo && G && G.ph !== 'end' && (G.ph === 'answer' ? G.turn === 0 : G.turn === 1)) botTimer = setTimeout(() => { // the computer's move, after a moment of thinking
+    const [k, v] = G.ph === 'answer' ? ['ans', botAnswer(G, 1, G.log[G.log.length - 1].q)] : botMove(G, 1); act(1, { r: G.r, n: G.n, k, v });
+  }, G.ph === 'answer' ? 1100 : 1900);
+}
+function playAlone(name, computer) {
+  isHost = solo = true; myId = 0; code = ''; left = '';
+  roster = [name, computer].map((name, id) => ({ id, name, token: '', c: null, on: true, seen: 0, seat: -1, wins: 0, friends: [] })); nextId = 2; step();
+}
 
 // ---- the friends list: both players type names, and the secrets come from all of them ----
 const same = n => n.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');

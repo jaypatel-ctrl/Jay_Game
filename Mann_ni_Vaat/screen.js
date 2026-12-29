@@ -2,7 +2,7 @@
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
 let lang = T[kept(localStorage, 'vaatLang')] ? kept(localStorage, 'vaatLang') : 'gu', sound = kept(localStorage, 'vaatSound') !== 0;
 let page = 'home', note = '', busy = false, sent = false, sureId = -1, copied = false, audio = null;
-let ready = -1, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
+let ready = -1, puzzled = false, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
 const fields = { name: '', code: '', q: '', amount: '', friend: '', find: '', gAmount: '' }; // what has been typed, kept while the page is drawn again
 const ICONS = { any: '🎲', money: '💰', filmy: '🎬', cricket: '🏏', food: '🍛', place: '📍', home: '🏠', friends: '👨‍👩‍👧' };
 const invited = ((/^#r=([A-Za-z]{6})$/.exec(location.hash) || [])[1] || '').toUpperCase();
@@ -41,7 +41,7 @@ function home() {
   return [h('div', { class: 'top' }, langs()), h('div', { class: 'fill' }, art(),
     h('div', null, h('h1', null, t('title')), h('p', { class: 'mid' }, t('tag'))),
     h('div', { class: 'stack' }, saved && btn(t('resume'), () => { busy = true; page = 'make'; note = 'making'; wakeSound(); createRoom('', saved); draw(); }, 'go red'),
-      btn(t('make'), () => { page = 'make'; note = ''; draw(); }, 'go'), btn(t('join'), () => { page = 'join'; note = ''; draw(); }, 'go two'), says('err', note && t(note))), looks()), howTo()];
+      btn(t('make'), () => { page = 'make'; note = ''; draw(); }, 'go'), btn(t('join'), () => { page = 'join'; note = ''; draw(); }, 'go two'), btn('🤖 ' + t('alone'), () => { wakeSound(); playAlone(clean(fields.name) || t('me'), '🤖 ' + t('computer')); }), says('err', note && t(note))), looks()), howTo()];
 }
 function make() {
   return [h('div', { class: 'top' }, btn(t('back'), () => { leave(); goHome(); }), langs()), h('form', { class: 'fill', onsubmit: e => e.preventDefault() }, h('h2', null, t('make')), field('name', { maxlength: 14 }),
@@ -66,11 +66,12 @@ function lobby() {
     N < 2 && h('div', { class: 'stack' }, h('p', { class: 'code-big' }, code), btn(t('invite'), invite, 'go'), copied && says('mid', copied === true ? t('copied') : copied)),
     left && isHost && says('mid', t('gone', left)),
     h('ul', { class: 'people box' }, people.map((p, i) => h('li', null, face(p.name, i), h('b', null, p.name + (p.id === myId ? ' (' + t('you') + ')' : '')), p.wins > 0 && h('span', null, '👑 ' + t('wins', p.wins)),
-      isHost && p.id !== 0 && btn(sureId === p.id ? t('sure') : '✕', () => { if (sureId === p.id) { sureId = -1; kick(p.id); } else { sureId = p.id; draw(); } }, sureId === p.id ? 'red' : '', { 'aria-label': t('kick', p.name) })))),
+      isHost && !solo && p.id !== 0 && btn(sureId === p.id ? t('sure') : '✕', () => { if (sureId === p.id) { sureId = -1; kick(p.id); } else { sureId = p.id; draw(); } }, sureId === p.id ? 'red' : '', { 'aria-label': t('kick', p.name) })))),
     isHost && locked && btn(t('unlock'), () => { locked = false; draw(); }),
-    isHost ? h('div', { class: 'stack' }, h('b', null, t('pickCat')), h('div', { class: 'cats' }, CATS.map(c => btn([h('span', { 'aria-hidden': 'true' }, ICONS[c]), T[lang].cats[c]], () => setCat(c), 'cat', { 'aria-pressed': String(opt.cat === c) }))))
+    isHost ? h('div', { class: 'stack' }, h('b', null, t('pickCat')), h('div', { class: 'cats' }, CATS.filter(c => !solo || c !== 'friends').map(c => btn([h('span', { 'aria-hidden': 'true' }, ICONS[c]), T[lang].cats[c]], () => setCat(c), 'cat', { 'aria-pressed': String(opt.cat === c) }))))
       : h('p', { class: 'mid' }, h('b', null, ICONS[opt.cat] + ' ' + T[lang].cats[opt.cat])),
-    (opt.cat === 'friends' || opt.cat === 'any') && gang(names),
+    !solo && (opt.cat === 'friends' || opt.cat === 'any') && gang(names),
+    solo && h('p', { class: 'soft mid' }, t('aloneHow')),
     trouble && says('warn', t(trouble)),
     isHost ? h('div', { class: 'stack' }, says('mid', N < 2 ? t('need2') : short ? t('gangNeed', MIN_FRIENDS - names.length) : ''), btn(t('start'), () => { wakeSound(); startGame(); }, 'go', { disabled: N < 2 || short }))
       : !trouble && says('mid', t('waitHost', people.find(p => p.id === 0)?.name || '')),
@@ -93,7 +94,7 @@ const leaveBtn = () => twice(t('leave'), t('leaveSure'), () => { leave(); goHome
 
 // ---- the game ----
 const them = () => view.names[1 - view.me], stuck = () => sent || !!trouble;
-function go(k, v) { if (stuck()) return; sent = true; ready = -1; fields.q = fields.amount = fields.gAmount = fields.find = ''; sure = null; if (dlg.open) dlg.close(); send(k, v); draw(); }
+function go(k, v) { if (stuck()) return; sent = true; puzzled = false; ready = -1; fields.q = fields.amount = fields.gAmount = fields.find = ''; sure = null; if (dlg.open) dlg.close(); send(k, v); draw(); }
 function game() {
   const v = view, mine = v.log.filter(e => e.s === v.me), theirs = v.log.filter(e => e.s !== v.me);
   return [h('div', { class: 'top' }, h('div', { class: 'info' }, h('b', null, ICONS[v.cat] + ' ' + T[lang].cats[v.cat]), h('span', { class: 'soft' }, T[lang].kinds[v.kind || v.cat] + ' · ' + t('round', v.r))), btn(t('menu'), () => openSheet('menu'))),
@@ -120,15 +121,15 @@ function doing(v) { // what to do now
   }
   if (!my) return box(miss, h('b', { role: 'status' }, t('waitAsk', them())));
   return box(miss, h('b', { role: 'status' }, t('turn')), v.cat === 'money' ? moneyAsk() : wordAsk(v),
-    h('div', { class: 'row even' }, btn(t('voice'), () => go('ask', { op: 'voice' }), '', { disabled: stuck() }), twice(t('give'), t('giveSure'), () => go('give'))),
+    h('div', { class: 'row even' }, !solo && btn(t('voice'), () => go('ask', { op: 'voice' }), '', { disabled: stuck() }), twice(t('give'), t('giveSure'), () => go('give'))),
     btn(t('guess'), () => openSheet('guess'), 'go two', { disabled: stuck() }));
 }
 function wordAsk(v) {
   const used = v.log.filter(e => e.s === v.me && e.q?.op === 'ready').map(e => e.q.i);
-  const askNow = () => { if (ready >= 0) go('ask', { op: 'ready', i: ready }); else if (clean(fields.q, ASK_MOST)) go('ask', { op: 'text', s: fields.q }); };
+  const askNow = () => { if (ready >= 0) go('ask', { op: 'ready', i: ready }); else if (clean(fields.q, ASK_MOST)) { const q = solo ? botReads(v, fields.q) : { op: 'text', s: fields.q }; if (q) go('ask', q); else { puzzled = true; draw(); } } };
   return [h('div', { class: 'row' }, h('input', { 'data-f': 'q', value: fields.q, maxlength: ASK_MOST, placeholder: t('hint'), 'aria-label': t('hint'), autocomplete: 'off', enterkeyhint: 'send', onkeydown: enter(askNow), oninput: e => { fields.q = e.target.value; if (ready >= 0) { ready = -1; app.querySelectorAll('.ready').forEach(b => b.setAttribute('aria-pressed', 'false')); paint(); } } })),
-    h('div', { class: 'tags' }, readyFor(v.cat, v.kind).map((q, i) => !used.includes(i) && btn(q[lang], () => { ready = ready === i ? -1 : i; fields.q = ''; draw(); }, 'ready', { 'aria-pressed': String(ready === i) }))),
-    btn(t('ask'), askNow, 'go', { disabled: stuck() })];
+    h('div', { class: 'tags' }, readyFor(v.cat, v.kind).map((q, i) => !used.includes(i) && btn(q[lang], () => { ready = ready === i ? -1 : i; fields.q = ''; puzzled = false; draw(); }, 'ready', { 'aria-pressed': String(ready === i) }))),
+    puzzled && says('warn', t('puzzled')), btn(t('ask'), askNow, 'go', { disabled: stuck() })];
 }
 const amountOf = s => { const n = Number(String(s).replace(/[૦-૯]/g, d => d.charCodeAt(0) - 0xAE6).replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966).replace(/[^0-9]/g, '')); return n >= 1 && n <= TOP ? n : 0; };
 function moneyField(key, buttons) { // typing does not redraw the page: only the words under the box change
@@ -158,7 +159,7 @@ function ending() {
   const v = view, me = v.won[v.me], they = v.won[1 - v.me], lies = v.log.filter(e => e.lie).length, away = v.off[1 - v.me];
   return [h('div', { class: 'top' }, h('div', { class: 'info' }, h('b', null, ICONS[v.cat] + ' ' + T[lang].cats[v.cat]), h('span', { class: 'soft' }, t('round', v.r))), btn(t('menu'), () => openSheet('menu'))),
     trouble && says('warn', t(trouble)), h('h2', { class: 'mid', role: 'status' }, (me || they ? '🎉 ' : '🤷 ') + (me && they ? t('both') : me ? t('winMe') : they ? t('winThem', them()) : t('nobody'))),
-    h('div', { class: 'art' }, [v.me, 1 - v.me].map((s, i) => h('div', null, thought(i ? 'right' : 'left', secretName(v, v.sec[s]), t('mind', v.names[s]), v.won[1 - s] ? 'right' : ''), h('div', { class: 'who' }, face(v.names[s], s), h('span', null, v.names[s] + ' · 👑 ' + v.wins[s]))))),
+    h('div', { class: 'art' }, [v.me, 1 - v.me].map((s, i) => h('div', null, thought(i ? 'right' : 'left', secretName(v, v.sec[s]), i ? t('mind', v.names[s]) : t('mine'), v.won[1 - s] ? 'right' : ''), h('div', { class: 'who' }, face(v.names[s], s), h('span', null, v.names[s]), h('b', null, '👑 ' + v.wins[s]))))),
     away ? says('warn', t('away', them())) : null,
     isHost ? h('div', { class: 'stack' }, btn(t('again2'), startGame, 'go', { disabled: !!away }), btn(t('change'), toLobby, 'go two')) : says('mid', t('soon', them())),
     h('div', { class: lies ? 'lie pad' : 'box pad' }, h('b', null, lies ? '🤥 ' + t('lies', lies) : '😇 ' + t('honest')), h('p', null, t(v.cat === 'money' ? 'flagMoney' : 'flagHow'))),
@@ -197,7 +198,7 @@ function draw(old) { // old: the view before this one, when a new one has just c
   const f = document.activeElement?.dataset?.f, caret = f && document.activeElement.selectionStart, arrived = arguments.length > 0, moved = arrived && phase === 'game' && (old?.r !== view.r || old?.n !== view.n);
   if (phase === 'game' && arrived) sent = false;
   if (moved) {
-    if (old?.r !== view.r) { hidden = false; ready = -1; fields.q = fields.amount = ''; }
+    if (old?.r !== view.r) { hidden = puzzled = false; ready = -1; fields.q = fields.amount = ''; }
     if (sheet === 'guess' && !(myMove(view) && view.ph !== 'answer')) dlg.close();
     if (sound) { if (view.ph === 'end') { if (old?.ph !== 'end') chime([520, 660, 780, 1040]); } else if (myMove(view)) chime([520, 780]); }
   }
