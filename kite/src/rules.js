@@ -73,7 +73,7 @@ function crossing(a, b, c, d, end = .02) { const den = (b[0] - a[0]) * (d[1] - c
 
 // Two dor that cross in the picture touch only when the two kites are about equally far out. A kite at 400 m does not cut one at 150 m, nor the other way round.
 // Returns 0 when they touch, else the metres of dor to let out (more than 0) or to pull in (less than 0). Points without a distance always touch.
-export const NEARER = .78, FARTHER = 1.3, PAUSE = 1.2, TIGHT = .5, SEEN = 14; // PAUSE: seconds after a cut before the next dor can be caught. TIGHT: seconds in which the two dor form an X and draw tight before they begin to wear. SEEN: an X lower than this many degrees under the middle of the picture is hidden behind your hands and does not count
+export const NEARER = .78, FARTHER = 1.3, PAUSE = 1.2, TIGHT = .5, SEEN = 11; // PAUSE: seconds after a cut before the next dor can be caught. TIGHT: seconds in which the two dor form an X and draw tight before they begin to wear. SEEN: an X lower than this many degrees under the middle of the picture is hidden behind your hands and does not count
 export const reach = (L, K) => !(L >= 0 && K >= 0) ? 0 : L < K * NEARER ? K * NEARER - L : L > K * FARTHER ? K * FARTHER - L : 0;
 export const short = (c, mine, theirs) => reach(mine[mine.length - 1][2], theirs[theirs.length - 1][2]);
 const touching = (one, two) => { const c = crossings(one, two); return c && !short(c, one, two) ? c : null; };
@@ -109,7 +109,7 @@ export class Match {
     const mine = this.dorOf(this.me), s = sideOf(mine, line), was = q.side; q.side = s ? s.side || was : 0; const at = crossings(mine, line) || (was && s && s.side && s.side !== was ? s : null); if (!at || held) return at; if (at.el < look(this.me.k.el) - SEEN) return null; // once caught they stay caught, also when the pulls draw your kite nearer
     const m = short(at, mine, line); if (!m) return at; if (!this.miss || this.miss.t < this.t || Math.abs(m) < Math.abs(this.miss.m)) this.miss = { t: this.t, m, at }; return null; // one passes far in front of the other: the screen tells how far
   }
-  touch(q, line, c, b) { const at = this.passes(q, line, !!c); if (at && c) this.place(c, line, at); return at || (c ? this.hold(c, line, b) : null); } // c: the pech, when the two are caught already
+  touch(q, line, c, b) { return c ? this.hold(c, line, b) : this.passes(q, line, false); } // c: the pech, when the two are caught already
   near(p, at) { let best = 1e9, q = at; for (const [az, el] of this.dorOf(p)) { const d = Math.hypot(az - at.az, el - at.el); if (d < best) { best = d; q = { az, el }; } } return this.dorOf(p).length > 2 ? q : at; }
   dorOf(p) { return p.i === 0 && this.line || p.i && p.line || [this.start(p), [p.k.az, p.k.el, p.k.L]]; } // as a line of [az, el] points
   hand(p) { return p.ai ? this.start(p) : [p.k.az, look(p.k.el) - 21]; } // where a person sees the lower end of their own dor
@@ -138,7 +138,7 @@ export class Match {
   touches() { const me = this.me; return me.wait || me.k.up < 1 || me.k.safe > 0 || !this.fightOf(me) && this.taken(me) ? [] : this.players.filter(q => q !== me && !q.wait && !q.away && q.k.up >= 1 && this.t - q.met < .25).map(q => q.id); } // whose dor yours crosses on your screen
   where(a, b) { const l = this.dorOf(a), at = crossings(l, this.dorOf(b)); if (at) return at; const i = Math.min(l.length - 2, Math.floor((l.length - 1) * .6)), u = l.length > 2 ? 0 : .7; return { az: mix(l[i][0], l[i + 1][0], u), el: mix(l[i][1], l[i + 1][1], u) }; } // the two phones look from different terraces: where only the other one sees them cross, they are drawn together
   meets(a, b) { if (a.remote && a.touch.includes(b.id) || b.remote && b.touch.includes(a.id)) return this.where(a, b); return a.remote && !b.remote && b.i || b.remote && !a.remote && a.i || a.remote && b.remote ? null : a === this.me ? this.t - b.met < .02 ? b.metAt : null : (this.fights.some(f => f.a === a && f.b === b) ? crossings : touching)(this.dorOf(a), this.dorOf(b)); } // what a player sees crossing counts
-  mirror() { for (const f of this.fights) { f.at = this.where(f.a, f.b); f.a.k.above = isAbove(f.a.k.above, f.a.k.el - f.b.k.el); f.b.k.above = -f.a.k.above; } } // a guest only shows the pech that the host judges
+  mirror() { for (const f of this.fights) { f.at = f.a === this.me && f.b.met === this.t ? f.b.metAt : this.where(f.a, f.b); f.a.k.above = isAbove(f.a.k.above, f.a.k.el - f.b.k.el); f.b.k.above = -f.a.k.above; } } // a guest only shows the pech that the host judges
   setFights(pairs) {
     this.fights = pairs.map(([x, y]) => { let a = this.byId(x), b = this.byId(y); if (!a || !b || a === b) return null; if (b === this.me) [a, b] = [b, a]; let f = this.fights.find(q => q.a === a && q.b === b); if (!f) { f = { a, b, at: this.where(a, b), t: 0, apart: 0 }; this.events.push({ type: 'pech', a, b }); } return f; }).filter(Boolean);
   }
@@ -157,12 +157,13 @@ export class Match {
     this.fights = this.fights.filter(f => !f.a.wait && !f.b.wait && !f.a.away && !f.b.away);
   }
   // Two dor that are caught stay caught while your kite flies on: it is never held back. Your dor takes the other one along, and beyond GIVE degrees the other kite is dragged after it.
+  // The place of the pech is fixed when it starts: v is the place on your dor (0 at your hands, 1 at the kite, as you see it), u the place on the other one. It does not slide towards your hands while you pull.
   // c: the pech. line: the other dor. Returns where the two touch now, or null when your kite has got away.
   hold(c, line, b) {
-    const mine = this.dorOf(this.me), [x, y] = point(line, c.u ?? .6); let best = 1e9, at = null; for (let i = 0; i < mine.length - 1; i++) { const [p, q] = mine[i], [z, w] = mine[i + 1], v = clamp(((x - p) * (z - p) + (y - q) * (w - q)) / ((z - p) ** 2 + (w - q) ** 2 || 1), 0, 1), az = mix(p, z, v), el = mix(q, w, v), d = Math.hypot(az - x, el - y); if (d < best) { best = d; at = { az, el }; } }
-    c.gx = at.az - x; c.gy = at.el - y; c.gap = best; return best < (b && !b.ai ? 26 : 20) ? at : null;
+    const mine = this.dorOf(this.me), el = this.me.k.el, foot = look(el) - 15; if (c.v === undefined) { const at = c.at; c.v = clamp((at.el - foot) / Math.max(4, el - foot), .1, .92); let best = 1e9; for (let i = 0; i <= 40; i++) { const [x, y] = point(line, i / 40), d = Math.hypot(x - at.az, y - at.el); if (d < best) { best = d; c.u = clamp(i / 40, .1, .9); } } }
+    const h = mix(foot, el, c.v), at = { az: mine[mine.length - 1][0], el: h }; for (let i = mine.length - 1; i > 0; i--) { const [p, q] = mine[i], [z, w] = mine[i - 1]; if ((q - h) * (w - h) <= 0 && q !== w) { at.az = mix(p, z, (h - q) / (w - q)); break; } }
+    const [x, y] = point(line, c.u); c.px = x; c.py = y; c.gx = at.az - x; c.gy = at.el - y; c.gap = Math.hypot(c.gx, c.gy); return c.gap < 30 ? at : null;
   }
-  place(c, line, at) { let best = 1e9; for (let i = 0; i <= 20; i++) { const [az, el] = point(line, i / 20), d = Math.hypot(az - at.az, el - at.el); if (d < best) { best = d; c.u = clamp(i / 20, .15, .85); } } c.gap = 0; }
   drag(dt) {
     const f = this.fightOf(this.me), b = f && (f.a === this.me ? f.b : f.a), pull = c => c.gap > GIVE ? (1 - GIVE / c.gap) * 4 * dt : 0;
     if (b?.ai) { const e = pull(f); b.k.az = clamp(b.k.az + (f.gx || 0) * e, -SIDE, SIDE); b.k.el = clamp(b.k.el + (f.gy || 0) * e * .6, 4, 50); }
@@ -185,6 +186,7 @@ export class Match {
         if (x.out) { x.side = 0; continue; } let c = this.rubs.find(q => q.x === x); const at = this.touch(x, x.line || [x.a, x.k], c); if (at && !c && !this.taken(p)) { this.rubs.push(c = { x, at, t: 0, apart: 0, above: 0 }); this.events.push({ type: 'touch' }); } if (!c) continue;
         if (at) { c.at = at; c.apart = 0; } else { c.at = this.near(p, c.at); c.apart += dt; }
         c.above = isAbove(c.above, k.el - x.k[1]); const q = handOf(k, c.above > 0); if (c.apart < .3 && (c.t += dt) > TIGHT && q > .3) x.hp -= q * dt / 1.5; // only while the two dor form an X, and over a second of good pulling
+        if (c.t < 1.4) x.hp = Math.max(.02, x.hp);
         if (x.hp <= 0) { if (this.guest) { x.out = BACK; this.freeAt = this.t + PAUSE; this.events.push({ type: 'snip', x }); } else this.snip(p, x); }
       }
       this.rubs = this.rubs.filter(c => !c.x.out && c.apart < HOLD && c.t < 9);
