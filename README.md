@@ -9,7 +9,6 @@ https://jaypatel-ctrl.github.io/Jay_Game/
 - `Chhupo_Rustam/`: Chhupo Rustam word game, https://jaypatel-ctrl.github.io/Jay_Game/Chhupo_Rustam/
 - `Kachuful/`: Kachuful (Judgement) card game, https://jaypatel-ctrl.github.io/Jay_Game/Kachuful/
 - `Mann_ni_Vaat/`: Mann ni Vaat, a yes/no guessing game for 2 players, https://jaypatel-ctrl.github.io/Jay_Game/Mann_ni_Vaat/
-- `english/`: Bolu English, learn English through Gujarati or Hindi, https://jaypatel-ctrl.github.io/Jay_Game/english/
 
 `index.html` is the page that lists the games. It also forwards old Snow Fight invite links (`?room=1234`) to `snow/`.
 
