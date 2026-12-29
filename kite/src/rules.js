@@ -148,7 +148,8 @@ export class Match {
       const at = this.meets(a, b); if (at && !f && a.ai && b.ai && a.ai?.target !== b && b.ai?.target !== a) continue; // rivals fight each other only on purpose
       if (at && !f) { f = { a, b, at, t: 0, apart: 0 }; this.fights.push(f); for (const p of [a, b]) if (p.ai) { p.ai.think = this.level.react; p.ai.plan = 'wait'; } this.events.push({ type: 'pech', a, b }); }
       if (!f) continue; if (at) { f.at = at; f.apart = 0; } else if ((f.at = this.near(a, f.at), f.apart += dt) > (a.ai ? HOLD : HOLD * 1.8)) { this.fights.splice(this.fights.indexOf(f), 1); this.events.push({ type: 'free', a, b }); for (const p of [a, b]) if (p.ai) { p.ai.target = null; p.ai.rest = this.level.rest * .5; } continue; }
-      a.k.above = isAbove(a.k.above, a.k.el - b.k.el); b.k.above = -a.k.above; const qa = handOf(a.k, a.k.above > 0), qb = handOf(b.k, b.k.above > 0); if (f.apart > .3 || (f.t += dt) < TIGHT) continue; /* only an X wears the dor */ a.k.str -= .5 * wear(qa, b.k.trick || !a.k.trick ? qb : qb * .4) * dt; b.k.str -= .5 * wear(a.k.trick ? qb * .4 : qb, qa) * dt; // circles and then a sudden pull: the other one does not see it coming
+      a.k.above = isAbove(a.k.above, a.k.el - b.k.el); b.k.above = -a.k.above; const qa = handOf(a.k, a.k.above > 0), qb = handOf(b.k, b.k.above > 0); if (f.apart > .3 || (f.t += dt) < TIGHT) continue; /* only an X wears the dor */ a.k.str -= .4 * wear(qa, b.k.trick || !a.k.trick ? qb : qb * .4) * dt; b.k.str -= .4 * wear(a.k.trick ? qb * .4 : qb, qa) * dt; // circles and then a sudden pull: the other one does not see it coming
+      if (f.t < 1.4) { a.k.str = Math.max(.02, a.k.str); b.k.str = Math.max(.02, b.k.str); } // also a worn dor is first seen being pulled
       if (a.k.str <= 0 || b.k.str <= 0) { this.fights.splice(this.fights.indexOf(f), 1); a.k.str <= b.k.str ? this.cut(b, a) : this.cut(a, b); }
     }
     this.fights = this.fights.filter(f => !f.a.wait && !f.b.wait && !f.a.away && !f.b.away);
@@ -178,7 +179,7 @@ export class Match {
       for (const x of this.extras) { // every dor that crosses yours is caught, and stays caught for a moment when you fly past quickly
         if (x.out) { x.side = 0; continue; } let c = this.rubs.find(q => q.x === x); const at = this.passes(x, x.line || [x.a, x.k], !!c); if (at && !c && !this.taken(p)) { this.rubs.push(c = { x, at, t: 0, apart: 0, above: 0 }); this.events.push({ type: 'touch' }); } if (!c) continue;
         if (at) { c.at = at; c.apart = 0; } else { c.at = this.near(p, c.at); c.apart += dt; }
-        c.above = isAbove(c.above, k.el - x.k[1]); const q = handOf(k, c.above > 0); if (c.apart < .3 && (c.t += dt) > TIGHT && q > .3) x.hp -= q * dt / 1.2; // only while the two dor form an X, and over a second of good pulling
+        c.above = isAbove(c.above, k.el - x.k[1]); const q = handOf(k, c.above > 0); if (c.apart < .3 && (c.t += dt) > TIGHT && q > .3) x.hp -= q * dt / 1.5; // only while the two dor form an X, and over a second of good pulling
         if (x.hp <= 0) { if (this.guest) { x.out = BACK; this.freeAt = this.t + PAUSE; this.events.push({ type: 'snip', x }); } else this.snip(p, x); }
       }
       this.rubs = this.rubs.filter(c => !c.x.out && c.apart < HOLD && c.t < 9);

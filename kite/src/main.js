@@ -58,7 +58,7 @@ v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3
 const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
 const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
 // The nearest NEAR of them can be cut, and only their dor are drawn: every dor you see can be cut. The rest are specks far away.
-const NEAR = 12, OTHERS = 24, KIND = new Float32Array(24), others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS);
+const NEAR = 6, OTHERS = 11, KIND = new Float32Array(11), others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS);
 { const kind = KIND; for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 260 + far * 320, az = (Math.random() * 170 - 85) * DEG; const near = i < NEAR, side = i % 2 ? 1 : -1; others.push(near ? (() => { const d = 60 + (i * 37 % 100) * 1.5, az = (-70 + i * 140 / (NEAR - 1)) * DEG; return { a: V(Math.sin(az) * d, -6, -Math.cos(az) * d), h: d * (.2 + (i * 5 % 7) * .035), s: 1.1 + d * .006, dx: side * d * (.55 + (i * 3 % 5) * .13), ph: i * 5.3, v: .25 + (i % 4) * .06, p: V(0, 0, 0) }; })() : { a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
   flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = false; flock.renderOrder = 2; scene.add(flock); }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Z = V(0, 0, 1), S = V(1, 1, 1), tmp = V(0, 0, 0), EYE = V(0, 0, 0);
@@ -66,9 +66,23 @@ const seen = p => { const d = p.distanceTo(cam.position); return [Math.atan2(p.x
 // The dor of a kite that is about as far out as yours is clear: that one can be caught. The others are pale.
 const clear = (dor, line) => { const K = line[line.length - 1][2], off = Math.abs(reach(state.k.L, K)) / K, m = dor.m.material; m.transparent = true; m.opacity += ((!state.on ? 1 : off ? Math.max(.25, .6 - off) : 1) - m.opacity) * .1; };
 const angles = p => [Math.atan2(p.x, -p.z) / DEG, Math.asin(p.y / p.length()) / DEG], extras = Array.from({ length: NEAR }, (_, i) => ({ a: [0, -9], k: [0, -8], L: 100, kite: KIND[i], out: 0 }));
-function bend(pts, at, t) { // two dor that are caught in each other: this one is drawn through the point where they touch, trembling
-  const n = dirOf(at.az, at.el), last = pts.length - 1; let best = 1e9, b = 1; pts.forEach((q, j) => { const g = q.angleTo(n); if (j && j < last && g < best) { best = g; b = j; } }); const push = n.clone().multiplyScalar(pts[b].length()).sub(pts[b]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(pts[b].length() * .0016));
-  pts.forEach((q, j) => q.addScaledVector(push, j < b ? j / b : (last - j) / (last - b)));
+// Two dor that are caught in each other, as it looks in the sky: the hand that pulls drags the other dor along at the crossing, so that one is drawn out of its way and hangs in a belly (jhol), while the pulling one is tight.
+// from: where the two crossed. to: where that place has been dragged. belly: how loose this dor is, 0 to 1.
+const tie = { on: false, d: 0, from: { az: 0, el: 0 }, to: { az: 0, el: 0 }, mine: 0, foe: 0, rib: null, zoom: 0, t: 0 };
+function walk(line, at, deg) { // from the crossing, so many degrees along a dor towards the hand that holds it
+  let i = 1, best = 1e9; for (let j = 1; j < line.length; j++) { const d = Math.hypot((line[j][0] + line[j - 1][0]) / 2 - at.az, (line[j][1] + line[j - 1][1]) / 2 - at.el); if (d < best) { best = d; i = j; } }
+  let az = at.az, el = at.el; for (let j = i - 1; j >= 0 && deg > 0; j--) { const [x, y] = line[j], d = Math.hypot(x - az, y - el); if (d >= deg) { az += (x - az) * deg / d; el += (y - el) * deg / d; deg = 0; } else { deg -= d; az = x; el = y; } } return { az, el };
+}
+function bend(pts, belly, t) {
+  const eye = cam.position, last = pts.length - 1, q = pts.map(p => p.clone().sub(eye)), n = dirOf(tie.from.az, tie.from.el), ang = [0]; let best = 1e9, b = 1; q.forEach((v, j) => { if (j) ang.push(ang[j - 1] + v.angleTo(q[j - 1])); const g = v.angleTo(n); if (j && j < last && g < best) { best = g; b = j; } });
+  const push = dirOf(tie.to.az, tie.to.el).sub(q[b].clone().normalize()); pts.forEach((p, j) => { const u = j < b ? (ang[b] - ang[j]) / (ang[b] || 1) : (ang[j] - ang[b]) / (ang[last] - ang[b] || 1), span = j < b ? ang[b] : ang[last] - ang[b], d = q[j].length(), hang = Math.sin(Math.PI * u) * belly * Math.min(span, .5); p.addScaledVector(push, d * Math.pow(1 - u, 1.6)); p.y -= hang * d * .16; p.x += hang * d * .03 * Math.sin(u * 6.28 - t * 4); });
+}
+function pullKnot(dt, t) {
+  const T = tie, me = match?.me, f = match && state.on && match.fightOf(me), x = !f && match && state.on && match.rub, now = f || x, k = state.k; T.on = !!now; T.zoom += ((now ? 1 : 0) - T.zoom) * (1 - Math.exp(-dt * 3)); if (!now) { T.d = 0; T.t = 0; return; }
+  const b = f && (f.a === me ? f.b : f.a), P = k.qPull, S = state.input.slack, Q = b ? b.k.qPull : 0, R = b ? Math.max(b.k.qSlack, .15) : .45, fresh = !T.t; T.t += dt; T.rib = b ? rivals[b.i - 1].dor : others[extras.indexOf(x.x)].dor;
+  const want = clamp((P - Q) * 14 + (P >= Q ? k.tug * 3 : -(b?.k.tug || 0) * 3) + (R - S) * 3, -17, 17) * Math.min(1, T.t * 2.5); T.d += (want - T.d) * (1 - Math.exp(-dt * 7)); const e = fresh ? 1 : 1 - Math.exp(-dt * 12); T.from.az += (now.at.az - T.from.az) * e; T.from.el += (now.at.el - T.from.el) * e;
+  const line = T.d > 0 ? match.dorOf(me) : b ? match.dorOf(b) : x.x.line; let far = Math.abs(T.d), to = walk(line, T.from, far); while (far > .4 && to.el < look(k.el) - 11) to = walk(line, T.from, far *= .85); /* it stays above your hands, where you can see it */ Object.assign(T.to, to); T.to.az += Math.sin(t * 43) * .08 * P; T.to.el += Math.cos(t * 51) * .08 * P;
+  const m = clamp(S * .9 + Q - P, 0, 1), o = clamp(R + P * .7 - Q, 0, 1); T.mine += (m - T.mine) * (1 - Math.exp(-dt * 5)); T.foe += (o - T.foe) * (1 - Math.exp(-dt * 5));
 }
 function moveOthers(t) {
   others.forEach((k, i) => {
@@ -76,7 +90,7 @@ function moveOthers(t) {
     M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0; S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
     if (x) { // the same dor for the eye and for the rules
       const P = k.dor.pts, c = state.on && match?.rubs.find(q => q.x === x); k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - k.h * 1.24 * u * (1 - u), mix(k.a.z, k.p.z, u)); }
-      x.line = P.map(seen); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); clear(k.dor, x.line); if (c) bend(P, c.at, t); if (!gone) k.dor.draw(cam.position, () => .0006);
+      x.line = P.map(seen); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); clear(k.dor, x.line); if (c && tie.on && tie.rib === k.dor) bend(P, tie.foe, t); if (!gone) k.dor.draw(cam.position, () => c ? .0009 : .0006);
     }
   }); flock.instanceMatrix.needsUpdate = true;
 }
@@ -139,17 +153,17 @@ function place(dt, t) {
   const lost = state.wait > 0 && match?.falling.find(f => f.owner === state && f.age < 4.5), look2 = lost || state.k, // after a cut you look after your kite as it flies off
      k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 4.5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(look2.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(look2.el) : clamp(look2.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch + k.tug * .008 * Math.sin(t * 31), -yaw, -roll + Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
-  const f = wide * (idle ? 1 : zoom(k.L)) * (1 - .16 * lens.zoom); /* in a pech your eyes come closer */ if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
+  const f = wide * (idle ? 1 : zoom(k.L)) * (1 - .16 * tie.zoom); /* in a pech your eyes come closer */ if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
   if (idle) for (const a of arms) a.g.visible = false; tail.m.visible = loop.m.visible = dor.m.visible = mine.visible = !idle && !gone;
-  if (idle || gone) return;
+  if (idle || gone) { tie.on = false; tie.t = 0; tie.zoom *= Math.exp(-dt * 3); return; }
   // the kite, a little larger than life so it stays visible far away
   setKite(mine, k, t); mine.rotateX(-.16 * nod); mine.updateMatrixWorld(); if (k.puff > .35 && puffWas <= .35) buzz(22); puffWas = k.puff; if (k.ten > .72 && tenWas < .3) sound.twang(); if (k.ten < .3 || k.ten > .72) tenWas = k.ten;
   // the dor hangs lower when it is loose, and the wind bends it sideways
   A3.copy(GRIP); cam.localToWorld(A3); tmp.set(0, .1, .02); mine.localToWorld(tmp); const span = tmp.distanceTo(A3), far = 1 / (1 + span / 220), near = 1.8 + 2.4 * (1 - far), sag = span * (.004 + .085 * Math.pow(1 - k.ten, 1.6)) * far, bow = span * .05 * (1 - k.ten) * k.windX * far; // near: more points close to the hand, where a long string bends most in the picture
   // every stroke sends a wave up the dor, and the kite nods when it arrives
   if (k.tug > .35 && k.tug > tugWas && waveT <= 0) { waves.push({ at: 0, a: .02 * (.4 + k.tug) * (waveSide = -waveSide) }); waveT = .2; } tugWas = k.tug; waveT -= dt; for (const w of waves) w.at += dt / (.16 + span / 1500); if (waves.length && waves[0].at > 1.1) { waves.shift(); nod = 1; } nod = Math.max(0, nod - dt * 4); const across = tmp.clone().sub(A3).cross(UP).normalize();
-  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h; const reach = p.distanceTo(cam.position), sway = (Math.sin(u * 15 - t * (4 + input.slack * 9)) * .012 * k.loose + Math.sin(t * 13 + u * 9) * .0012 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * h, hump = waves.reduce((q, w) => q + w.a * Math.exp(-(((i / dor.n - w.at) * 9) ** 2)), 0) * Math.sqrt(h); p.addScaledVector(across, (sway + hump) * reach); p.y += hump * .35 * reach; } dor.draw(cam.position, u => mix(.0009, .00055, Math.min(1, u * 3))); if (match) match.line = k.up < .25 ? null : dor.pts.filter((_, i) => i % 2 === 0).map(seen);
+  for (let i = 0; i <= dor.n; i++) { const u = Math.pow(i / dor.n, near), h = 4 * u * (1 - u), p = dor.pts[i].lerpVectors(A3, tmp, u); p.y -= sag * h; p.x += bow * h; const reach = p.distanceTo(cam.position), sway = (Math.sin(u * 15 - t * (4 + input.slack * 9)) * .012 * k.loose + Math.sin(t * 13 + u * 9) * .0012 * k.ten + Math.sin(t * 61 + u * 22) * .0016 * k.tug) * h, hump = waves.reduce((q, w) => q + w.a * Math.exp(-(((i / dor.n - w.at) * 9) ** 2)), 0) * Math.sqrt(h); p.addScaledVector(across, (sway + hump) * reach); p.y += hump * .35 * reach; } if (match) match.line = k.up < .25 ? null : dor.pts.filter((_, i) => i % 2 === 0).map(seen); /* the rules use the dor before the other one drags it */ pullKnot(dt, t); if (tie.on) bend(dor.pts, tie.mine, t); dor.draw(cam.position, u => mix(.0009, tie.on ? .0008 : .00055, Math.min(1, u * 3)));
   // a loose thread trails from the kite: a chain that remembers its motion, so it curls and loops when the kite dips
   mine.localToWorld(W0.set(0, -1.05, 0)); const [ha, he] = angles(W0); if (!chain.length || Math.abs(chain[0].x - ha) + Math.abs(chain[0].y - he) > 12) chain = Array.from({ length: tail.n + 1 }, (_, i) => ({ x: ha - i * .3, y: he - i * .3, u: ha - i * .3, v: he - i * .3 }));
   for (let left = Math.min(dt, .05); left > .0001; left -= 1 / 60) {
@@ -173,8 +187,8 @@ function placeRivals(t) {
   rivals.forEach((r, i) => {
     const p = match?.players.find(q => q.i === i + 1), on = !!p && state.on && !p.wait && !p.away; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && (net.phase !== 'menu' && !p.name.startsWith('🤖') || match.fights.some(q => q.a === match.me && q.b === p)); /* friends in a room always carry their name */ if (!on) return; const k = p.k; setKite(r.kite, { L: k.L, az: k.az, el: k.el, ten: k.ten, va: k.va, nose: Math.sin(k.nose) * 1.1 }, t); /* also a friend's circling kite is shown upright */ W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fights.find(q => q.a === match.me && q.b === p) || match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
     for (let j = 0; j <= r.dor.n; j++) { const u = j / r.dor.n, q = r.dor.pts[j].lerpVectors(a, W0, u); q.y -= sag * 4 * u * (1 - u) * (f ? .3 : 1); }
-    p.line = r.dor.pts.map(seen); clear(r.dor, p.line); if (f && f.a === match.me) bend(r.dor.pts, f.at, t); // the rules look at the same dor as you do
-    r.dor.draw(cam.position, () => .0006); r.tag.position.copy(r.kite.position).addScaledVector(cam.getWorldDirection(W0).set(0, -1, 0), kiteSize(k.L) * 1.5 + k.L * .03);
+    p.line = r.dor.pts.map(seen); clear(r.dor, p.line); const tied = tie.on && tie.rib === r.dor; if (tied) bend(r.dor.pts, tie.foe, t); // the rules look at the same dor as you do
+    r.dor.draw(cam.position, () => tied ? .0009 : .0006); r.tag.position.copy(r.kite.position).addScaledVector(cam.getWorldDirection(W0).set(0, -1, 0), kiteSize(k.L) * 1.5 + k.L * .03);
   });
 }
 // cut kites, floating down
@@ -199,36 +213,11 @@ function showGap() { // two dor cross in the picture but one is far behind the o
   const g = $('gap'), c = match?.miss, on = state.on && !state.wait && state.k.up >= 1 && c && match.t - c.t < .45 && !match.fightOf(match.me) && !match.rub; g.hidden = !on; if (!on) return; const q = onScreen(dirOf(c.at.az, c.at.el).multiplyScalar(60)), far = gu(Math.max(5, Math.round(Math.abs(c.m) / 5) * 5));
   const text = c.m > 0 ? `એ ${far} મી દૂર છે · ઢીલ 👆` : `એ ${far} મી નજીક છે · ખેંચો 👇`; if (g.textContent !== text && match.t - (showGap.t ?? -9) > .25 || showGap.t > match.t) { g.textContent = text; showGap.t = match.t; } g.style.transform = `translate(${clamp(q.x + 12, 8, W - 170)}px,${clamp(q.y - 10, 60, H - 120)}px)`;
 }
-// ---- the pech seen close up: the two dor in an X, sliding with your pulls, wearing thin and at last snapping ----
-const lens = { c: $('lens'), g: $('lens').getContext('2d'), on: 0, slide: 0, theirs: 0, was: 0, x: 0, y: 0, a: 0, b: 1, col: '#fff', mine: 1, foe: 1, snap: 0, lost: false, rib: null, at: null, side: 1, zoom: 0 };
-function slope(line, at) { let best = 1e9, a = 0; for (let i = 1; i < line.length; i++) { const p = line[i - 1], q = line[i], d = Math.hypot((p[0] + q[0]) / 2 - at.az, (p[1] + q[1]) / 2 - at.el); if (d < best) { best = d; a = Math.atan2(p[1] - q[1], (q[0] - p[0]) * Math.cos(at.el * DEG)); } } return a; }
-function strand(g, angle, col, slide, h, split, shake) { // one dor, 130 wide each way. h: what is left of it. split: how far the two broken ends have sprung apart
-  g.save(); g.rotate(angle); const half = x => 9 * (1 - .78 * (1 - h) * Math.exp(-((x / 26) ** 2)));
-  for (const s of [-1, 1]) {
-    g.save(); g.translate(s * split * 70, split * split * 26); g.rotate(s * split * .35); const from = 0, to = 150; g.beginPath(); for (let x = from; x <= to; x += 6) g.lineTo(s * x, -half(x) + Math.sin(x * .09 + slide * .2) * shake); for (let x = to; x >= from; x -= 6) g.lineTo(s * x, half(x) + Math.sin(x * .09 + slide * .2) * shake); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0008'; g.stroke();
-    g.save(); g.clip(); g.lineWidth = 3; g.strokeStyle = '#0004'; g.beginPath(); for (let i = -1; i < 12; i++) { const x = s * 14 * i + ((slide % 14) + 14) % 14; g.moveTo(x - 6, -10); g.lineTo(x + 6, 10); } g.stroke(); g.restore();
-    g.lineWidth = 2; g.strokeStyle = col; const n = Math.round((1 - h) * 7) + (split ? 5 : 0); for (let i = 0; i < n; i++) { const x = s * (split ? 2 : 6 + i * 5), y = i % 2 ? 1 : -1; g.beginPath(); g.moveTo(x, y * half(x) * .6); g.quadraticCurveTo(x - s * 8, y * (13 + i * 2), x - s * (12 + i * 3), y * (15 + (i * 7) % 12)); g.stroke(); } g.restore(); // loose fibres
-  }
-  g.restore();
-}
-function showLens(dt) {
-  const L = lens, me = match?.me, f = match && state.on && !state.wait && match.fightOf(me), r = !f && match && state.on && !state.wait && match.rub, k = state.k, now = f || r; L.snap = Math.max(0, L.snap - dt);
-  if (now && !L.snap) {
-    const i = f ? (f.a === me ? f.b : f.a).i - 1 : extras.indexOf(r.x), their = f ? rivals[i].dor : others[i].dor, line = f ? match.dorOf(f.a === me ? f.b : f.a) : r.x.line, mine = match.dorOf(me);
-    L.a = slope(mine, now.at); L.b = slope(line, now.at); const d = Math.atan(Math.tan(L.b - L.a)); if (Math.abs(d) < .6) L.b = L.a + (d < 0 ? -.6 : .6); /* a narrow X is opened a little, so that it can be seen */ L.col = f ? '#' + new THREE.Color(DOR_COL[i + 1]).getHexString() : '#b9b4c6'; L.mine = clamp(k.str, 0, 1); L.foe = clamp(f ? (f.a === me ? f.b : f.a).k.str : r.x.hp, 0, 1); L.rib = their; L.at = now.at; L.over = (f ? k.above : r.above) > 0;
-    L.slide += clamp(k.drawn - L.was, 0, .2) * 420 - state.input.slack * dt * 260; L.theirs += (f && (f.a === me ? f.b : f.a).input.pull ? 190 : 30) * dt; const q = onScreen(dirOf(now.at.az, now.at.el).multiplyScalar(60)); if (!L.on) L.side = q.x > W * .5 ? -1 : 1; const x = clamp(q.x + L.side * (H > W ? 92 : 170), 66, W - 66), y = clamp(q.y - 20, H > W ? 150 : 70, Math.max(75, H * .32)) /* above the big words */, e = L.on ? 1 - Math.exp(-dt * 9) : 1; L.x += (x - L.x) * e; L.y += (y - L.y) * e;
-  }
-  L.was = k.drawn; L.on = clamp(L.on + (now || L.snap ? dt * 6 : -dt * 5), 0, 1); L.zoom += ((now || L.snap ? 1 : 0) - L.zoom) * (1 - Math.exp(-dt * 3)); L.c.hidden = !L.on; if (!L.on) return;
-  L.c.style.transform = `translate(${L.x}px,${L.y}px) scale(${.5 + .5 * L.on})`; L.c.style.opacity = L.on; const g = L.g, gone = L.snap ? 1 - Math.pow(L.snap / .9, 2) : 0, rub = now ? Math.min(1, k.q + .15) : 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 264, 264); g.translate(132, 132); g.save(); g.beginPath(); g.arc(0, 0, 126, 0, 7); g.fillStyle = '#0d1622e0'; g.fill(); g.clip(); g.translate((Math.random() - .5) * 5 * rub, (Math.random() - .5) * 5 * rub);
-  const own = () => strand(g, L.a, '#f4f0f6', L.slide, L.mine, L.lost ? gone : 0, rub * 2), other = () => strand(g, L.b, L.col, L.theirs, L.foe, L.lost ? 0 : gone, rub * 2); if (L.over) { other(); own(); } else { own(); other(); }
-  if (now && k.q > .15 || L.snap > .65) for (let i = 0; i < 7; i++) { const a = Math.random() * 7, d = 8 + Math.random() * 42; g.fillStyle = i % 2 ? '#ffd25a' : '#fff3c4'; g.fillRect(Math.cos(a) * d, Math.sin(a) * d, 5, 5); }
-  g.restore(); g.beginPath(); g.arc(0, 0, 126, 0, 7); g.lineWidth = 5; g.strokeStyle = '#ffd675'; g.stroke();
-}
 // when a dor snaps, its lower part falls back towards the hand that held it
 const stub = { r: new Ribbon(20, 0xffffff, scene, 6), from: null, age: 9 }; stub.r.m.visible = false; stub.r.m.material.transparent = true;
 function snapped(e) { // the cut that just happened was yours or hit you
-  const L = lens; if (!L.at) return; L.snap = .9; L.lost = e.l === match.me; if (L.lost) L.mine = .05; else L.foe = .05; const rib = L.lost ? dor : L.rib, n = dirOf(L.at.az, L.at.el); if (!rib) return; let best = 1e9, b = 1; rib.pts.forEach((q, j) => { const d = tmp.copy(q).sub(cam.position).angleTo(n); if (j && d < best) { best = d; b = j; } });
-  stub.from = Array.from({ length: 21 }, (_, i) => { const x = i / 20 * b, j = Math.min(b - 1, Math.floor(x)); return rib.pts[j].clone().lerp(rib.pts[j + 1], x - j); }); stub.age = 0; stub.r.m.material.color.copy(rib.m.material.color); L.at = null;
+  if (!tie.rib) return; const rib = e.l === match.me ? dor : tie.rib, n = dirOf(tie.to.az, tie.to.el); let best = 1e9, b = 1; rib.pts.forEach((q, j) => { const d = tmp.copy(q).sub(cam.position).angleTo(n); if (j && d < best) { best = d; b = j; } });
+  stub.from = Array.from({ length: 21 }, (_, i) => { const x = i / 20 * b, j = Math.min(b - 1, Math.floor(x)); return rib.pts[j].clone().lerp(rib.pts[j + 1], x - j); }); stub.age = 0; stub.r.m.material.color.copy(rib.m.material.color); tie.rib = null;
 }
 function placeStub(dt) {
   const s = stub; s.age += dt; const on = !!s.from && s.age < 1.6; s.r.m.visible = on; if (!on) return; const far = s.from[20].distanceTo(s.from[0]), a = s.age; s.from.forEach((p, i) => { const u = i / 20; s.r.pts[i].copy(p).lerp(s.from[0], u * Math.min(.6, a * .45)); s.r.pts[i].y -= far * .22 * u * u * a * a; s.r.pts[i].x += Math.sin(u * 14 - a * 13) * far * .02 * u * Math.exp(-a); }); s.r.m.material.opacity = Math.min(1, (1.6 - a) * 1.6); s.r.draw(cam.position, () => .0009);
@@ -241,10 +230,9 @@ function tryCatch(x, y) { // a tap on a falling kite
 const GLOW = 330; let night = false; const lampTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 34, 2, 32, 34, 31); r.addColorStop(0, 'rgba(255,150,60,.55)'); r.addColorStop(.35, 'rgba(255,140,50,.28)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const b = g.createLinearGradient(0, 20, 0, 46); b.addColorStop(0, '#e2561a'); b.addColorStop(.6, '#ff9a42'); b.addColorStop(1, '#ffe0a0'); g.fillStyle = b; g.beginPath(); g.moveTo(24, 20); g.lineTo(40, 20); g.lineTo(43, 44); g.lineTo(21, 44); g.fill(); return new THREE.CanvasTexture(c); })();
 const pointMat = (map, more) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size;attribute vec3 tint;varying vec3 c;void main(){c=tint;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_PointSize=size;}', fragmentShader: map ? 'uniform sampler2D map;varying vec3 c;void main(){vec4 q=texture2D(map,gl_PointCoord);gl_FragColor=vec4(q.rgb*c*q.a,q.a);}' : 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c*smoothstep(.5,.0,d),1.);}' });
 function cloud(n, map) { const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['tint', 3], ['size', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s)); const m = new THREE.Points(g, pointMat(map)); m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, n, i: 0, put(p, r, gr, b, s) { if (this.i >= n) return; g.attributes.position.setXYZ(this.i, p.x, p.y, p.z); g.attributes.tint.setXYZ(this.i, r, gr, b); g.attributes.size.setX(this.i++, s); }, done() { g.setDrawRange(0, this.i); this.i = 0; for (const k in g.attributes) g.attributes[k].needsUpdate = true; } }; }
-const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 150 }, () => ({ az: Math.random() * 190 - 95, el: Math.random() ** 1.5 * 52, d: 130 + Math.random() ** .6 * 1100, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
+const lamps = cloud(GLOW, lampTex), stars = cloud(420, null), wish = Array.from({ length: 70 }, () => ({ az: Math.random() * 190 - 95, el: Math.random() ** 1.5 * 52, d: 130 + Math.random() ** .6 * 1100, v: .5 + Math.random() * .7, ph: Math.random() * 9 })), TINT = [[1, 1, 1], [1, .75, .75], [.8, 1, .8], [1, .9, .6]]; let shells = [], shellT = 1;
 function nightLife(dt, t) {
-  lamps.m.visible = night; stars.m.visible = true; const hot = match && state.on && (match.fightOf(match.me) || match.rub); // sparks where the two dor rub
-  if (hot) for (let i = 0; i < 7; i++) stars.put(dirOf(hot.at.az + (Math.random() - .5) * 1.7, hot.at.el + (Math.random() - .5) * 1.7).multiplyScalar(60), 1, .75, .35, H * scale / 390 * (3 + Math.random() * 6));
+  lamps.m.visible = night; stars.m.visible = true;
   if (!night) { stars.done(); return; } const px = H * scale / 390;
   for (const w of wish) { w.el += w.v * dt; if (w.el > 52) w.el = -4; lamps.put(dirOf(w.az + Math.sin(t * .2 + w.ph) * 2, w.el).multiplyScalar(w.d), 1, .9, .8, px * (3 + 1100 / w.d)); }
   others.forEach((k, i) => { if (i % 6 === 0) for (let j = 1; j < 4; j++) lamps.put(W0.lerpVectors(k.a, k.p, 1 - j * .09), 1, .9, .8, px * 7); }); lamps.done();
@@ -393,7 +381,7 @@ function step(dt, t) {
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) { online.relay(e); happen(e); } if (state.on) online.frame(dt);
     const away = net.lost; $('lost').hidden = !away; if (away) $('lost').textContent = net.away ? 'ફરી જોડાય છે…' : (net.names[0] || 'મિત્ર') + ' ના ફોનની રાહ જોવાય છે…';
   }
-  place(dt, t); pointNose(); showGap(); showLens(dt); placeStub(dt); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
+  place(dt, t); pointNose(); showGap(); placeStub(dt); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
 function draw() { renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(hands, handCam); }
 function loopFrame(now) {
