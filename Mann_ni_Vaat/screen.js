@@ -2,10 +2,10 @@
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
 let lang = T[kept(localStorage, 'vaatLang')] ? kept(localStorage, 'vaatLang') : 'gu', sound = kept(localStorage, 'vaatSound') !== 0;
 let page = 'home', note = '', busy = false, sent = false, sureId = -1, copied = false, audio = null;
-let ready = -1, puzzled = false, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
+let allAsks = false, ready = -1, puzzled = false, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
 const fields = { name: '', code: '', q: '', amount: '', friend: '', find: '', gAmount: '' }; // what has been typed, kept while the page is drawn again
 const ICONS = { any: '🎲', money: '💰', filmy: '🎬', cricket: '🏏', food: '🍛', place: '📍', home: '🏠', friends: '👨‍👩‍👧' };
-const invited = ((/^#r=([A-Za-z]{6})$/.exec(location.hash) || [])[1] || '').toUpperCase();
+const invited = ((/^#r=([A-Za-z]{10})$/.exec(location.hash) || [])[1] || '').toUpperCase();
 
 const t = (key, a, b) => String(T[lang][key]).replace('{a}', () => a).replace('{b}', () => b);
 function h(tag, props, ...kids) {
@@ -22,8 +22,8 @@ function inWords(n) { // 1250000 -> 12 lakh 50 thousand
   const out = []; for (const [size, i] of [[1e7, 2], [1e5, 1], [1e3, 0]]) if (n >= size) { out.push(Math.floor(n / size) + ' ' + T[lang].units[i]); n %= size; }
   if (!out.length) return ''; if (n) out.push(n); return out.join(' ');
 }
-const secretName = (g, v) => g.cat === 'money' ? rupees(v) : g.cat === 'friends' ? g.friends[v] : WORDS[g.cat][g.kind][v][lang];
-const question = (g, q) => q.op === 'text' ? q.s : q.op === 'voice' ? t('voiced') : q.op === 'ready' ? readyFor(g.cat, g.kind)[q.i][lang] : t(q.op + 'Q', rupees(q.v));
+const secretName = (g, v) => v === -1 ? '…' : g.cat === 'money' ? rupees(v) : g.cat === 'friends' ? g.friends[v] : WORDS[g.cat][g.kind][v][lang];
+const question = (g, q) => q.op === 'text' ? q.s : q.op === 'ready' ? readyFor(g.cat, g.kind)[q.i][lang] : t(q.op + 'Q', rupees(q.v));
 
 function goHome(why = '', to = 'home') { page = invited ? 'join' : to; note = why; busy = false; if (dlg.open) dlg.close(); draw(); }
 function setLang(l) { lang = l; keep(localStorage, 'vaatLang', l); document.documentElement.lang = l; draw(); if (dlg.open) fillSheet(); }
@@ -52,18 +52,18 @@ function make() {
 }
 function join() {
   return [h('div', { class: 'top' }, !invited && btn(t('back'), () => { leave(); goHome(); }), langs()), h('form', { class: 'fill', onsubmit: e => e.preventDefault() },
-    invited ? h('div', null, h('h1', null, t('title')), h('p', { class: 'mid' }, t('room', invited))) : h('h2', null, t('join')),
-    field('name', { maxlength: 14 }), !invited && field('code', { maxlength: 6, class: 'code', autocapitalize: 'characters', spellcheck: 'false' }),
+    invited ? h('div', null, h('h1', null, t('title')), h('p', { class: 'mid soft' }, '🔒 ' + t('safe'))) : h('h2', null, t('join')),
+    field('name', { maxlength: 14 }), !invited && field('code', { maxlength: 14, class: 'code', autocapitalize: 'characters', spellcheck: 'false' }),
     btn(t('join'), () => {
-      const n = clean(fields.name), room = invited || fields.code.trim().toUpperCase(); if (!n) { note = 'needName'; return draw(); }
-      if (!/^[A-Z]{6}$/.test(room)) { note = 'needCode'; return draw(); }
+      const n = clean(fields.name), room = invited || fields.code.toUpperCase().replace(/[^A-Z]/g, ''); if (!n) { note = 'needName'; return draw(); }
+      if (room.length !== CODE) { note = 'needCode'; return draw(); }
       busy = true; note = 'joining'; wakeSound(); joinRoom(n, room); draw();
     }, 'go', { disabled: busy }), says('err', note && t(trouble || note)))];
 }
 function lobby() {
   const N = people.length, names = allFriends(people), short = opt.cat === 'friends' && names.length < MIN_FRIENDS;
   return [h('div', { class: 'top' }, leaveBtn(), langs()),
-    N < 2 && h('div', { class: 'stack' }, h('p', { class: 'code-big' }, code), btn(t('invite'), invite, 'go'), copied && says('mid', copied === true ? t('copied') : copied)),
+    N < 2 && h('div', { class: 'stack' }, h('p', { class: 'code-big', 'aria-label': code }, code.slice(0, 5) + ' ' + code.slice(5)), btn(t('invite'), invite, 'go'), copied && says('mid', copied === true ? t('copied') : copied), h('p', { class: 'soft mid' }, '🔒 ' + t('safe'))),
     left && isHost && says('mid', t('gone', left)),
     h('ul', { class: 'people box' }, people.map((p, i) => h('li', null, face(p.name, i), h('b', null, p.name + (p.id === myId ? ' (' + t('you') + ')' : '')), p.wins > 0 && h('span', null, '👑 ' + t('wins', p.wins)),
       isHost && !solo && p.id !== 0 && btn(sureId === p.id ? t('sure') : '✕', () => { if (sureId === p.id) { sureId = -1; kick(p.id); } else { sureId = p.id; draw(); } }, sureId === p.id ? 'red' : '', { 'aria-label': t('kick', p.name) })))),
@@ -110,6 +110,7 @@ function known(v) {
 function doing(v) { // what to do now
   const my = v.turn === v.me, last = v.log[v.log.length - 1], box = (...kids) => h('div', { class: 'box stack' }, kids), miss = last?.k === 'guess' && !last.ok && h('p', { class: 'soft' }, t(last.s === v.me ? 'myWrong' : 'wrongGuess', them()));
   const other = v.log.filter(e => e.s !== v.me).pop();
+  if (['seal', 'check', 'open'].includes(v.ph)) return box(h('b', { role: 'status' }, t('moment')));
   if (v.ph === 'last') {
     if (!my) return box(h('b', { role: 'status' }, t(v.won[v.me] ? 'lastThem' : 'lastWait', them())));
     return box(h('b', { role: 'status' }, t(other?.k === 'give' ? 'lastGave' : 'lastMe', them())), btn(t('guess'), () => openSheet('guess'), 'go', { disabled: stuck() }), twice(t('skip'), t('sure2'), () => go('give')));
@@ -120,16 +121,15 @@ function doing(v) { // what to do now
       h('div', { class: 'three' }, btn(t('yes'), () => go('ans', 1), 'go', { disabled: stuck() }), btn(t('no'), () => go('ans', 0), 'go', { disabled: stuck() }), btn(t('dk'), () => go('ans', 2), '', { disabled: stuck() })));
   }
   if (!my) return box(miss, h('b', { role: 'status' }, t('waitAsk', them())));
-  return box(miss, h('b', { role: 'status' }, t('turn')), v.cat === 'money' ? moneyAsk() : wordAsk(v),
-    h('div', { class: 'row even' }, !solo && btn(t('voice'), () => go('ask', { op: 'voice' }), '', { disabled: stuck() }), twice(t('give'), t('giveSure'), () => go('give'))),
-    btn(t('guess'), () => openSheet('guess'), 'go two', { disabled: stuck() }));
+  return box(miss, h('b', { role: 'status' }, t('turn')), v.cat === 'money' && moneyAsk(), wordAsk(v),
+    btn(t('guess'), () => openSheet('guess'), 'go two', { disabled: stuck() }), twice(t('give'), t('giveSure'), () => go('give')));
 }
 function wordAsk(v) {
-  const used = v.log.filter(e => e.s === v.me && e.q?.op === 'ready').map(e => e.q.i);
-  const askNow = () => { if (ready >= 0) go('ask', { op: 'ready', i: ready }); else if (clean(fields.q, ASK_MOST)) { const q = solo ? botReads(v, fields.q) : { op: 'text', s: fields.q }; if (q) go('ask', q); else { puzzled = true; draw(); } } };
-  return [h('div', { class: 'row' }, h('input', { 'data-f': 'q', value: fields.q, maxlength: ASK_MOST, placeholder: t('hint'), 'aria-label': t('hint'), autocomplete: 'off', enterkeyhint: 'send', onkeydown: enter(askNow), oninput: e => { fields.q = e.target.value; if (ready >= 0) { ready = -1; app.querySelectorAll('.ready').forEach(b => b.setAttribute('aria-pressed', 'false')); paint(); } } })),
-    h('div', { class: 'tags' }, readyFor(v.cat, v.kind).map((q, i) => !used.includes(i) && btn(q[lang], () => { ready = ready === i ? -1 : i; fields.q = ''; puzzled = false; draw(); }, 'ready', { 'aria-pressed': String(ready === i) }))),
-    puzzled && says('warn', t('puzzled')), btn(t('ask'), askNow, 'go', { disabled: stuck() })];
+  const used = v.log.filter(e => e.s === v.me && e.q?.op === 'ready').map(e => e.q.i), asks = offered(v.cat, v.kind).filter(i => !used.includes(i)), money = v.cat === 'money';
+  const askNow = () => { if (ready >= 0) go('ask', { op: 'ready', i: ready }); else if (clean(fields.q, ASK_MOST)) { if (!solo || botReads(v, clean(fields.q, ASK_MOST))) go('ask', { op: 'text', s: fields.q }); else { puzzled = true; draw(); } } };
+  return [h('div', { class: 'row' }, h('input', { 'data-f': 'q', value: fields.q, maxlength: ASK_MOST, placeholder: t(money ? 'other2' : 'hint'), 'aria-label': t('hint'), autocomplete: 'off', enterkeyhint: 'send', onkeydown: enter(askNow), oninput: e => { fields.q = e.target.value; if (ready >= 0) { ready = -1; app.querySelectorAll('.ready').forEach(b => b.setAttribute('aria-pressed', 'false')); paint(); } } })),
+    puzzled && says('warn', t('puzzled')), h('div', { class: 'tags' }, asks.slice(0, allAsks ? 99 : 8).map(i => btn(readyFor(v.cat, v.kind)[i][lang], () => { ready = ready === i ? -1 : i; fields.q = ''; puzzled = false; draw(); }, 'ready', { 'aria-pressed': String(ready === i) })), asks.length > 8 && btn((allAsks ? '− ' : '+ ') + t(allAsks ? 'fewer' : 'moreAsks'), () => { allAsks = !allAsks; draw(); }, 'more')),
+    btn(t('ask'), askNow, money ? '' : 'go', { disabled: stuck() })];
 }
 const amountOf = s => { const n = Number(String(s).replace(/[૦-૯]/g, d => d.charCodeAt(0) - 0xAE6).replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966).replace(/[^0-9]/g, '')); return n >= 1 && n <= TOP ? n : 0; };
 function moneyField(key, buttons) { // typing does not redraw the page: only the words under the box change
@@ -149,9 +149,9 @@ function list(title, log, v) { // newest first
 function entry(e, v) {
   const end = v.ph === 'end', lie = !!(end && e.lie);
   if (e.k === 'give') return h('li', null, h('span', { class: 'q' }, '🏳️ ' + t('gaveUp')));
-  if (e.k === 'guess') return h('li', null, h('span', { class: 'q' }, h('b', null, t('guessed', secretName(v, e.v)))), h('span', { class: 'ans', 'data-a': e.ok }, t(e.ok ? 'right' : 'wrong')));
+  if (e.k === 'guess') return h('li', null, h('span', { class: 'q' }, h('b', null, t('guessed', secretName(v, e.v)))), h('span', { class: 'ans', 'data-a': e.ok }, e.ok < 0 ? '…' : t(e.ok ? 'right' : 'wrong')));
   const mark = end && e.s === v.me && e.a !== 2 && e.a >= 0 && !checkable(e) && btn(lie ? '✓ ' + t('lie') : t('isLie'), () => { if (!trouble) send('flag', v.log.indexOf(e)); }, 'mark', { 'aria-pressed': String(!!lie) });
-  return h('li', { class: lie ? 'lie' : '' }, h('span', { class: 'q' }, question(v, e.q), lie && !mark && h('b', null, ' · ' + t('lie'))), h('span', { class: 'ans', 'data-a': e.a }, e.a < 0 ? '…' : t(['no', 'yes', 'dk'][e.a])), mark);
+  return h('li', { class: lie ? 'lie' : '' }, h('span', { class: 'q' }, question(v, e.q), solo && e.s === v.me && e.q.op === 'text' && h('small', null, t('heard', botReads(v, e.q.s)?.say() || '?')), lie && !mark && h('b', null, ' · ' + t('lie'))), h('span', { class: 'ans', 'data-a': e.a }, e.a < 0 ? '…' : t(['no', 'yes', 'dk'][e.a])), mark);
 }
 
 // ---- the end: both secrets and every answer ----
@@ -160,6 +160,7 @@ function ending() {
   return [h('div', { class: 'top' }, h('div', { class: 'info' }, h('b', null, ICONS[v.cat] + ' ' + T[lang].cats[v.cat]), h('span', { class: 'soft' }, t('round', v.r))), btn(t('menu'), () => openSheet('menu'))),
     trouble && says('warn', t(trouble)), h('h2', { class: 'mid', role: 'status' }, (me || they ? '🎉 ' : '🤷 ') + (me && they ? t('both') : me ? t('winMe') : they ? t('winThem', them()) : t('nobody'))),
     h('div', { class: 'art' }, [v.me, 1 - v.me].map((s, i) => h('div', null, thought(i ? 'right' : 'left', secretName(v, v.sec[s]), i ? t('mind', v.names[s]) : t('mine'), v.won[1 - s] ? 'right' : ''), h('div', { class: 'who' }, face(v.names[s], s), h('span', null, v.names[s]), h('b', null, '👑 ' + v.wins[s]))))),
+    v.foul.map((f, s) => f ? says('warn', '⚠️ ' + t('foul', v.names[s])) : null),
     away ? says('warn', t('away', them())) : null,
     isHost ? h('div', { class: 'stack' }, btn(t('again2'), startGame, 'go', { disabled: !!away }), btn(t('change'), toLobby, 'go two')) : says('mid', t('soon', them())),
     h('div', { class: lies ? 'lie pad' : 'box pad' }, h('b', null, lies ? '🤥 ' + t('lies', lies) : '😇 ' + t('honest')), h('p', null, t(v.cat === 'money' ? 'flagMoney' : 'flagHow'))),
@@ -177,7 +178,7 @@ function guessing() {
   const v = view, head = [h('h2', null, t('guessQ', them())), v.ph === 'ask' && h('p', { class: 'soft' }, t('guessCost'))], close = btn(t('close'), () => dlg.close());
   if (v.cat === 'money') { const b = btn(t('guess'), () => { const n = amountOf(fields.gAmount); if (n) go('guess', n); }, 'go'); return [head, moneyField('gAmount', [b]), b, close]; }
   const all = v.cat === 'friends' ? v.friends.map(n => ({ en: n, gu: n, hi: n })) : WORDS[v.cat][v.kind], tried = v.log.filter(e => e.k === 'guess' && e.s === v.me).map(e => e.v);
-  const order = all.map((w, i) => i).filter(i => i !== v.sec[v.me] && !tried.includes(i)).sort((a, b) => all[a][lang].localeCompare(all[b][lang], lang)), rows = h('div', { class: 'picks' });
+  const order = all.map((w, i) => i).filter(i => !tried.includes(i) && (!solo || i !== v.sec[v.me])).sort((a, b) => all[a][lang].localeCompare(all[b][lang], lang)), rows = h('div', { class: 'picks' });
   const fill = () => { const q = same(fields.find.trim()); rows.replaceChildren(...order.filter(i => !q || Object.values(all[i]).some(n => same(n).includes(q))).map(i => btn(sure === i ? t('sureGuess', all[i][lang]) : all[i][lang], () => { if (sure === i) go('guess', i); else { sure = i; fill(); } }, sure === i ? 'go' : '', { 'data-i': i }))); paint(); };
   fill(); return [head, h('input', { 'data-f': 'find', value: fields.find, placeholder: '🔍 ' + t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { fields.find = e.target.value; sure = null; fill(); } }), rows, close];
 }
@@ -193,7 +194,7 @@ function chime(notes) {
 let awake = null;
 async function stayAwake() { try { if (phase === 'menu') { awake?.release(); awake = null; } else if ((!awake || awake.released) && !document.hidden) awake = await navigator.wakeLock.request('screen'); } catch {} }
 
-const myMove = v => v.ph === 'answer' ? v.turn !== v.me : v.ph !== 'end' && v.turn === v.me;
+const myMove = v => ['seal', 'check', 'open'].includes(v.ph) ? false : v.ph === 'answer' ? v.turn !== v.me : v.ph !== 'end' && v.turn === v.me;
 function draw(old) { // old: the view before this one, when a new one has just come in
   const f = document.activeElement?.dataset?.f, caret = f && document.activeElement.selectionStart, arrived = arguments.length > 0, moved = arrived && phase === 'game' && (old?.r !== view.r || old?.n !== view.n);
   if (phase === 'game' && arrived) sent = false;
@@ -204,7 +205,7 @@ function draw(old) { // old: the view before this one, when a new one has just c
   }
   if (phase !== 'menu') { busy = false; note = ''; } if (phase !== 'lobby') { copied = false; sureId = -1; } if (phase !== 'game' && dlg.open) dlg.close();
   const parts = phase === 'game' ? (view.ph === 'end' ? ending() : game()) : phase === 'lobby' ? lobby() : { home, make, join }[page]();
-  const open = app.querySelector('details')?.open, y = scrollY; app.replaceChildren(...parts.filter(Boolean)); const d = app.querySelector('details'); if (d && open) d.open = true;
+  const open = app.querySelector('details')?.open, y = scrollY; app.replaceChildren(...parts.flat(9).filter(Boolean)); const d = app.querySelector('details'); if (d && open) d.open = true;
   if (f && !dlg.open) { const e = app.querySelector(`[data-f=${f}]`); e?.focus({ preventScroll: true }); try { e?.setSelectionRange(caret, caret); } catch {} }
   scrollTo(0, moved && (view.ph === 'end' && old?.ph !== 'end' || myMove(view)) ? 0 : y); // a new move is shown at the top
   paint(); stayAwake();
@@ -216,7 +217,7 @@ document.documentElement.lang = lang;
   const saved = savedRoom(), mine = kept(sessionStorage, 'vaatHost'), joined = kept(sessionStorage, 'vaatJoin');
   page = invited ? 'join' : 'home';
   if (!invited && saved && mine === saved.code) { busy = true; page = 'make'; note = 'making'; createRoom('', saved); }
-  else if (joined && /^[A-Z]{6}$/.test(joined.code) && (!invited || invited === joined.code)) { busy = true; page = 'join'; note = 'joining'; fields.name = clean(joined.name); fields.code = joined.code; joinRoom(fields.name, joined.code); }
+  else if (joined && /^[A-Z]{10}$/.test(joined.code) && (!invited || invited === joined.code)) { busy = true; page = 'join'; note = 'joining'; fields.name = clean(joined.name); fields.code = joined.code; joinRoom(fields.name, joined.code); }
   draw();
 }
 wear(look); document.fonts.ready.then(paint); document.fonts.addEventListener('loadingdone', paint);
