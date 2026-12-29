@@ -16,7 +16,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function fly(k, inp, home, dt, t, fighting) { // inp.pull: how much of the screen height was swiped down since the last step. inp.slack: 0 to 1
   k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; k.drawn += inp.pull; const before = k.L, F = k.circles ? HAND : RIVAL, heavy = Math.pow(Math.max(1, k.L / 45), F.weight), empty = k.L <= MIN + .3;
   if (k.up < 1) { // the kite climbs by itself, faster when you pull
-    k.up = Math.min(1, k.up + dt * (inp.pull > 0 ? .5 : .13)); const u = k.up * k.up * (3 - 2 * k.up); k.el = mix(-4, 19, u); k.az = home + Math.sin(t * 2.2) * 5 * (1 - u) + k.windX * 6 * u; k.L = home ? mix(95, 130, u) : mix(12, 46, u); k.nose = Math.cos(t * 2.2) * .45 * (1 - u); k.ten = .8; if (inp.pull > 0) k.tug = 1;
+    k.up = Math.min(1, k.up + dt * (inp.pull > 0 ? .5 : .13)); const u = k.up * k.up * (3 - 2 * k.up); k.el = mix(-4, 19, u); k.az = home + Math.sin(t * 2.2) * 5 * (1 - u) + k.windX * 6 * u; k.L = k.circles ? mix(12, 46, u) : mix(95, 130, u); k.nose = Math.cos(t * 2.2) * .45 * (1 - u); k.ten = .8; if (inp.pull > 0) k.tug = 1;
   } else {
     // A straight pull always sets the kite upright and it climbs. A slanting pull leans it to that side and it darts there. It never turns upside down in the player's hand.
     k.safe -= dt; k.puff = puff(t); if (inp.tap) { k.nose = clamp(k.nose + inp.tap * 1.15, -LEAN, LEAN); k.ve -= 7 / heavy; k.va += inp.tap * 7 / heavy; k.sinceTap = 0; } k.sinceTap += dt; // a tap: a dip and a turn
@@ -62,9 +62,9 @@ function judgeHand(k, inp, dt, empty) {
 }
 // Which of the two hands cuts, by where your kite is. Above the other: fast kheench. Below it: fast dheel, and the stronger the wind, the better. The wrong one does half as much.
 export const windy = k => clamp((k.wind - .35) / .35, 0, 1);
-export function handOf(k, above) { return above || k.trick ? Math.max(k.qPull * 1.1, k.qSlack * .5) : Math.max(k.qPull * .5, k.qSlack * (.85 + .4 * windy(k))); }
+export function handOf(k, above) { return Math.min(1, 1.9 * (above || k.trick ? Math.max(k.qPull * 1.1, k.qSlack * .5) : Math.max(k.qPull * .5, k.qSlack * (.85 + .4 * windy(k))))); } // even a small pull at the right moment cuts
 const isAbove = (was, gap) => gap > 1 ? 1 : gap < -1 ? -1 : was || (gap >= 0 ? 1 : -1); // it does not flicker when both are equally high
-export const wear = (mine, theirs) => (5 + 44 * Math.max(0, theirs - .55 * mine) + 14 * (1 - mine)) / 100; // share of the dor's strength lost per second in a pech
+export const wear = (mine, theirs) => (4 + 190 * Math.max(0, theirs - .6 * mine) + 12 * (1 - mine)) / 100; // share of the dor's strength lost per second in a pech
 
 function crossing(a, b, c, d, end = .02) { const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]); if (!den) return null; const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den, u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den; return t >= end && t < 1 && u >= end && u < 1 ? { az: a[0] + (b[0] - a[0]) * t, el: a[1] + (b[1] - a[1]) * t, t, u } : null; }
 
@@ -75,68 +75,97 @@ function crossings(one, two) { for (let i = one.length - 1; i > 0; i--) for (let
 export const LEVELS = [{ pull: .2, gap: .7, rest: 11, grab: 8, react: 2, other: 34 }, { pull: .36, gap: .4, rest: 8, grab: 6, react: 1.2, other: 22 }, { pull: .62, gap: .2, rest: 5, grab: 4, react: .5, other: 13 }];
 export class Match {
   // extras: the kites of the other terraces, { a: [az, el] of the hand, k: [az, el] of the kite, L, kite }. Anyone can cut them.
-  constructor({ names, kites, mins, level = 1, homes, extras = [] }) {
+  // Alone: names, kites, homes. In a room: people = [{ id, i, name, kite, kind, home }]. i: the seat as this phone sees it, 0 is always the player of this phone.
+  // id: the same on every phone. kind: 'me', 'ai' or 'remote' (flown by another phone). guest: another phone, the host, judges the pech and counts the points.
+  constructor({ names = [], kites, mins, level = 1, homes, extras = [], people, guest = false }) {
     this.extras = extras; for (const x of extras) Object.assign(x, { hp: 1, out: 0 }); this.rub = null; this.rest = 0; this.quiet = 0; this.line = null; // line: the first player's dor exactly as it is drawn
-    this.left = mins * 60; this.level = LEVELS[level]; this.t = 0; this.fights = []; this.falling = []; this.events = []; this.over = false;
-    this.players = names.map((name, i) => ({ i, name, kite: kites[i], home: homes[i].az, anchor: homes[i], input: newInput(), k: newKite(homes[i].az, i === 0), wait: 0, score: 0, cuts: 0, caught: 0, lost: 0, streak: 0, ai: i ? { goal: 130 + Math.random() * 260, rest: 9 + i * 4 + Math.random() * 5, target: null, chase: 0, aim: 0, aimT: 0, stroke: 0, plan: 'pull', think: 0 } : null }));
+    this.left = mins * 60; this.level = LEVELS[level]; this.t = 0; this.fights = []; this.falling = []; this.events = []; this.over = false; this.homes = homes; this.guest = guest; this.stale = false; this.fid = 1;
+    this.players = (people || names.map((name, i) => ({ id: i, i, name, kite: kites[i], kind: i ? 'ai' : 'me' }))).map(p => this.person(p)).sort((a, b) => a.i - b.i);
   }
+  person({ id, i, name, kite, kind, home = this.homes[i].az }) {
+    return { i, id, name, kite, home, anchor: this.homes[i], input: newInput(), k: newKite(home, kind !== 'ai'), wait: 0, score: 0, cuts: 0, caught: 0, lost: 0, streak: 0, life: 0, remote: kind === 'remote', to: null, fresh: true, still: 0, away: false, air: 0, touch: [], snipT: -9,
+      ai: kind === 'ai' ? { goal: 130 + Math.random() * 260, rest: 9 + i * 4 + Math.random() * 5, target: null, chase: 0, aim: 0, aimT: 0, stroke: 0, plan: 'pull', think: 0 } : null };
+  }
+  add(p) { this.remove(p.id); const q = this.person(p); this.players.push(q); this.players.sort((a, b) => a.i - b.i); return q; }
+  remove(id) { const p = this.byId(id); if (!p) return; this.players = this.players.filter(q => q !== p); this.fights = this.fights.filter(f => f.a !== p && f.b !== p); for (const q of this.players) if (q.ai?.target === p) q.ai.target = null; }
+  byId(id) { return this.players.find(p => p.id === id); }
   get me() { return this.players[0]; }
   dorOf(p) { return p.i === 0 && this.line || [this.start(p), [p.k.az, p.k.el]]; } // as a line of [az, el] points
+  hand(p) { return p.ai ? this.start(p) : [p.k.az, look(p.k.el) - 21]; } // where a person sees the lower end of their own dor
   start(p) { return p.i === 0 ? [p.k.az, look(p.k.el) - 21] : [p.anchor.az, p.anchor.el]; } // the lower end of a dor: your hand moves with you, rivals stand on their roofs
   fightOf(p) { return this.fights.find(f => f.a === p || f.b === p); }
   step(dt) {
-    if (this.over) return; const t = this.t += dt; this.left -= dt;
+    if (this.over) return; const t = this.t += dt; if (!this.stale) this.left -= dt;
     for (const p of this.players) {
-      if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { p.wait = 0; p.k = newKite(p.home, p.i === 0); this.events.push({ type: 'new', p }); } }
+      if (p.remote) { if (!this.guest && p.wait > 0) p.wait = Math.max(0, p.wait - dt); if (!p.wait) this.follow(p, dt, t); continue; }
+      if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { p.wait = 0; p.k = newKite(p.home, !p.ai); this.events.push({ type: 'new', p }); } }
       else { if (p.ai) this.think(p, dt); fly(p.k, p.input, p.home, dt, t, !!this.fightOf(p)); }
       p.input.pull = 0; p.input.tap = 0; if (p.wait > 0) p.input.slack = p.ai ? 0 : p.input.slack;
     }
-    this.pech(dt); this.others(dt); this.care(this.me, dt); this.fall(dt); if (this.left <= 0) { this.left = 0; this.over = true; this.events.push({ type: 'end', rank: this.rank() }); }
+    if (this.guest) this.mirror(); else this.pech(dt); this.others(dt); this.care(this.me, dt); this.fall(dt); if (this.left <= 0) { this.left = 0; if (this.guest) return; this.over = true; this.events.push({ type: 'end', rank: this.rank() }); }
+  }
+  // ---- rooms ----
+  // Every phone flies its own kite, so a pull has no delay. to: the last news of a kite that another phone flies; here it glides there.
+  follow(p, dt, t) {
+    const k = p.k, to = p.to; k.wind = gust(t); k.windX = Math.sin(t * .09) * .8 + Math.sin(t * .37) * .2; p.still += dt; p.away = p.still > 4; if (!to) return; const e = p.fresh ? 1 : 1 - Math.exp(-dt * 13); p.fresh = false; p.air += dt;
+    k.az += (to.az - k.az) * e; k.el += (to.el - k.el) * e; k.L += (to.L - k.L) * e; k.nose = wrap(k.nose + wrap(to.nose - k.nose) * e); k.ten += (to.ten - k.ten) * e; k.va = to.va; k.up = to.up; k.qPull = to.qPull; k.qSlack = to.qSlack; k.q = Math.max(k.qPull, k.qSlack); k.trick = to.trick ? .2 : 0; k.safe = to.safe && p.air < 45 ? .2 : 0; // nobody is out of reach for ever
+  }
+  hear(p, to, life, touch = []) { if (life !== p.life) return; p.to = to; p.still = 0; p.touch = touch; } // news from before the phone knew that its kite was gone is dropped
+  gone(p, wait) { p.wait = wait; p.life++; p.to = null; p.fresh = true; p.touch = []; p.air = 0; if (p.remote) p.k = newKite(p.home, true); if (p === this.me) this.line = null; this.fights = this.fights.filter(f => f.a !== p && f.b !== p); }
+  touches() { const me = this.me; return me.wait || me.k.up < 1 || me.k.safe > 0 ? [] : this.players.filter(q => q !== me && !q.wait && !q.away && q.k.up >= 1 && crossings(this.dorOf(me), this.dorOf(q))).map(q => q.id); } // whose dor yours crosses on your screen
+  where(a, b) { const l = this.dorOf(a), at = crossings(l, this.dorOf(b)); if (at) return at; const i = Math.min(l.length - 2, Math.floor((l.length - 1) * .6)), u = l.length > 2 ? 0 : .7; return { az: mix(l[i][0], l[i + 1][0], u), el: mix(l[i][1], l[i + 1][1], u) }; } // the two phones look from different terraces: where only the other one sees them cross, they are drawn together
+  meets(a, b) { if (a.remote && a.touch.includes(b.id) || b.remote && b.touch.includes(a.id)) return this.where(a, b); return a.remote && !b.remote && b.i || b.remote && !a.remote && a.i || a.remote && b.remote ? null : crossings(this.dorOf(a), this.dorOf(b)); } // what a player sees crossing counts
+  mirror() { for (const f of this.fights) { f.at = this.where(f.a, f.b); f.a.k.above = isAbove(f.a.k.above, f.a.k.el - f.b.k.el); f.b.k.above = -f.a.k.above; } } // a guest only shows the pech that the host judges
+  setFights(pairs) {
+    this.fights = pairs.map(([x, y]) => { let a = this.byId(x), b = this.byId(y); if (!a || !b || a === b) return null; if (b === this.me) [a, b] = [b, a]; let f = this.fights.find(q => q.a === a && q.b === b); if (!f) { f = { a, b, at: this.where(a, b), t: 0, apart: 0 }; this.events.push({ type: 'pech', a, b }); } return f; }).filter(Boolean);
   }
   pech(dt) {
     this.quiet = this.fightOf(this.me) || this.me.wait ? 0 : this.quiet + dt; if (this.quiet > 14) for (const p of this.players) if (p.ai && !p.ai.target && p.ai.rest > 1) { p.ai.rest = .5; break; } // nobody is left alone for long
-    const up = this.players.filter(p => !p.wait && p.k.up >= 1 && p.k.safe <= 0); // a new kite cannot be fought for its first seconds
+    const up = this.players.filter(p => !p.wait && !p.away && p.k.up >= 1 && p.k.safe <= 0); // a new kite cannot be fought for its first seconds
     for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
       const a = up[i], b = up[j]; let f = this.fights.find(q => q.a === a && q.b === b); if (!f && (this.fightOf(a) || this.fightOf(b))) continue; // one pech at a time
-      const at = crossings(this.dorOf(a), this.dorOf(b)); if (at && !f && a.i && a.ai?.target !== b && b.ai?.target !== a) continue; // rivals fight each other only on purpose
+      const at = this.meets(a, b); if (at && !f && a.ai && b.ai && a.ai?.target !== b && b.ai?.target !== a) continue; // rivals fight each other only on purpose
       if (at && !f) { f = { a, b, at, t: 0, apart: 0 }; this.fights.push(f); for (const p of [a, b]) if (p.ai) { p.ai.think = this.level.react; p.ai.plan = 'wait'; } this.events.push({ type: 'pech', a, b }); }
       if (!f) continue; f.t += dt; if (at) { f.at = at; f.apart = 0; } else if ((f.apart += dt) > 1.8) { this.fights.splice(this.fights.indexOf(f), 1); this.events.push({ type: 'free', a, b }); for (const p of [a, b]) if (p.ai) { p.ai.target = null; p.ai.rest = this.level.rest * .5; } continue; }
       a.k.above = isAbove(a.k.above, a.k.el - b.k.el); b.k.above = -a.k.above; const qa = handOf(a.k, a.k.above > 0), qb = handOf(b.k, b.k.above > 0); a.k.str -= wear(qa, b.k.trick || !a.k.trick ? qb : qb * .4) * dt; b.k.str -= wear(a.k.trick ? qb * .4 : qb, qa) * dt; // circles and then a sudden pull: the other one does not see it coming
       if (a.k.str <= 0 || b.k.str <= 0) { this.fights.splice(this.fights.indexOf(f), 1); a.k.str <= b.k.str ? this.cut(b, a) : this.cut(a, b); }
     }
-    this.fights = this.fights.filter(f => !f.a.wait && !f.b.wait);
+    this.fights = this.fights.filter(f => !f.a.wait && !f.b.wait && !f.a.away && !f.b.away);
   }
   // Outside a pech, pulling hard in strong wind strains the paper and the dor, and there is a warning before anything breaks. Winding the dor in brings the kite down to the terrace, and it goes up again with fresh dor.
   care(p, dt) {
     const k = p.k; if (p.wait || k.up < 1) return; const busy = this.fightOf(p) || this.rub && !p.input.wind; if (!busy) k.above = 0;
     const was = k.strain, hard = busy || k.safe > 0 ? 0 : Math.max(0, k.pullRate - .75) * Math.max(0, k.wind - STRONG) * 5; k.strain = clamp(k.strain + (hard ? hard : -.7) * dt, 0, 1); if (was < .35 && k.strain >= .35) this.events.push({ type: 'strain' });
-    if (k.strain >= 1) { const torn = k.L < 150; p.score += LOST; p.lost++; p.streak = 0; p.wait = NEW_KITE; this.line = null; this.drop(k, p.kite, p); this.events.push({ type: 'broke', p, torn }); }
-    else if (p.input.wind && !busy && k.L <= MIN + .5 && k.el < 5) { p.wait = 1.5; this.line = null; this.events.push({ type: 'land', p }); }
+    if (k.strain >= 1) { if (this.guest) { this.gone(p, NEW_KITE); this.events.push({ type: 'broke', p, torn: k.L < 150 }); } else this.broke(p, k.L < 150); }
+    else if (p.input.wind && !busy && k.L <= MIN + .5 && k.el < 5) this.landed(p);
   }
+  broke(p, torn) { p.score += LOST; p.lost++; p.streak = 0; const f = this.drop(p.k, p.kite, p); this.gone(p, NEW_KITE); this.events.push({ type: 'broke', p, torn, f }); }
+  landed(p) { this.gone(p, 1.5); this.events.push({ type: 'land', p }); }
   // the kites of the other terraces: cross their dor and pull fast, or let out long, and they are cut
   others(dt) {
     const p = this.me, was = this.rub; this.rub = null; for (const x of this.extras) if (x.out > 0 && (x.out -= dt) <= 0) { x.out = 0; x.hp = 1; }
     if (!p.wait && !p.input.wind && p.k.up >= 1 && p.k.safe <= 0 && (this.rest -= dt) <= 0 && !this.fightOf(p)) {
       const meets = x => !x.out && crossings(this.dorOf(p), x.line || [x.a, x.k]); let x = was && meets(was.x) ? was.x : null; if (!x) for (const y of this.extras) if (meets(y) && (!x || y.hp < x.hp)) x = y;
-      if (x) { this.rub = { x, at: meets(x) }; if (!was) this.events.push({ type: 'touch' }); p.k.above = isAbove(p.k.above, p.k.el - x.k[1]); const q = handOf(p.k, p.k.above > 0); if (q > .2) x.hp -= q * dt / 1.9; if (x.hp <= 0) { this.rub = null; this.rest = 3.5; this.snip(p, x); } }
+      if (x) { this.rub = { x, at: meets(x) }; if (!was) this.events.push({ type: 'touch' }); p.k.above = isAbove(p.k.above, p.k.el - x.k[1]); const q = handOf(p.k, p.k.above > 0); if (q > .15) x.hp -= q * dt / .4; if (x.hp <= 0) { this.rub = null; this.rest = 3.5; if (this.guest) { x.out = 12; this.events.push({ type: 'snip', x }); } else this.snip(p, x); } }
     }
-    for (const q of this.players) if (q.ai && !q.wait && q.k.up >= 1 && !this.fightOf(q) && Math.random() < dt / this.level.other) { const x = this.extras.find(y => !y.out && y !== this.rub?.x && crossings(this.dorOf(q), y.line || [y.a, y.k])); if (x) this.snip(q, x); }
+    if (!this.guest) for (const q of this.players) if (q.ai && !q.wait && q.k.up >= 1 && !this.fightOf(q) && Math.random() < dt / this.level.other) { const x = this.extras.find(y => !y.out && y !== this.rub?.x && crossings(this.dorOf(q), y.line || [y.a, y.k])); if (x) this.snip(q, x); }
   }
-  snip(w, x) { const bonus = this.won(w); x.out = 12; this.drop({ az: x.k[0], el: x.k[1], L: x.L, va: 0, windX: w.k.windX, nose: 0 }, x.kite, null); this.events.push({ type: 'cut', w, l: null, x, bonus }); }
+  snip(w, x, k = { az: x.k[0], el: x.k[1], L: x.L }) { const bonus = this.won(w); x.out = 12; const f = this.drop({ ...k, va: 0, windX: w.k.windX, nose: 0 }, x.kite, null); this.events.push({ type: 'cut', w, l: null, x, bonus, f }); }
+  snipBy(p, x, k) { if (!x || p.wait || p.away || this.t - p.snipT < 3) return; p.snipT = this.t; this.snip(p, x, k); } // a guest cut a kite of another terrace on its own screen
   won(w) { w.score += CUT; w.cuts++; w.streak++; const bonus = w.streak % 3 === 0; if (bonus) w.score += STREAK; return bonus; }
-  drop(k, kite, owner) { this.falling.push({ az: k.az, el: k.el, L: k.L, va: k.va * .3 + k.windX * 3, nose: k.nose, kite, owner, age: 0, by: this.players.filter(p => p.ai && p !== owner).map(p => [p, this.level.grab + Math.random() * 3.5]).sort((a, b) => a[1] - b[1]) }); }
+  drop(k, kite, owner) { const f = { id: this.fid++, az: k.az, el: k.el, L: k.L, va: k.va * .15 + (k.windX >= 0 ? 1 : -1) * (3.5 + Math.abs(k.windX) * 3.5), nose: k.nose, kite, owner, age: 0, by: this.players.filter(p => p.ai && p !== owner).map(p => [p, this.level.grab + Math.random() * 3.5]).sort((a, b) => a[1] - b[1]) }; this.falling.push(f); return f; }
   cut(w, l) {
-    const bonus = this.won(w); l.score += LOST; l.lost++; l.streak = 0; l.wait = NEW_KITE; if (l === this.me) this.line = null;
-    this.drop(l.k, l.kite, l);
-    for (const p of [w, l]) if (p.ai) { p.ai.target = null; p.ai.rest = this.level.rest * (.7 + Math.random() * .6); } this.events.push({ type: 'cut', w, l, bonus });
+    const bonus = this.won(w); l.score += LOST; l.lost++; l.streak = 0; const f = this.drop(l.k, l.kite, l); this.gone(l, NEW_KITE);
+    for (const p of [w, l]) if (p.ai) { p.ai.target = null; p.ai.rest = this.level.rest * (.7 + Math.random() * .6); } this.events.push({ type: 'cut', w, l, bonus, f });
   }
   fall(dt) {
     for (const f of [...this.falling]) {
-      f.age += dt; f.az = clamp(f.az + (f.va + Math.sin(f.age * 1.5) * 4) * dt, -44, 44); f.el -= (f.el + 9) / Math.max(.8, FALL - f.age) * dt; f.L += (Math.max(90, f.L * .8) - f.L) * Math.min(1, dt * .25);
-      const grab = f.by.find(([p, s]) => f.age > s && !this.fightOf(p)); if (grab) this.grab(grab[0], f); else if (f.age > FALL) this.falling.splice(this.falling.indexOf(f), 1);
+      f.age += dt; f.az = clamp(f.az + (f.va + Math.sin(f.age * 1.5) * 3) * Math.min(1, f.age * 1.5) * dt, -56, 56); f.el -= Math.min(1, f.age / 4) * (f.el + 9) / Math.max(1.2, FALL - f.age) * dt; f.L += (Math.min(900, f.L * 1.3) - f.L) * Math.min(1, dt * .1); // the wind carries it off, first level, then sinking
+      const grab = !this.guest && f.by.find(([p, s]) => f.age > s && !this.fightOf(p)); if (grab) this.grab(grab[0], f); else if (f.age > FALL) this.falling.splice(this.falling.indexOf(f), 1);
     }
   }
-  grab(p, f) { const i = this.falling.indexOf(f); if (i < 0 || f.owner === p) return false; this.falling.splice(i, 1); p.score += CATCH; p.caught++; this.events.push({ type: 'grab', p, f }); return true; }
+  grab(p, f) { if (this.guest) { this.events.push({ type: 'ask', f }); return true; } // the host decides who was first
+    const i = this.falling.indexOf(f); if (i < 0 || f.owner === p) return false; this.falling.splice(i, 1); p.score += CATCH; p.caught++; this.events.push({ type: 'grab', p, f }); return true; }
   rank() { return [...this.players].sort((a, b) => b.score - a.score || b.cuts - a.cuts || a.lost - b.lost || a.i - b.i); }
   think(p, dt) { // a rival uses the same pull, dheel and turning as you
     const a = p.ai, k = p.k, I = p.input, L = this.level, f = this.fightOf(p); I.slack = 0; I.aim = null; if (k.up < 1) return;
@@ -144,11 +173,11 @@ export class Match {
       if ((a.think -= dt) <= 0) { a.think = L.react; if (k.L < MIN + 6) a.plan = 'slack'; else a.plan = k.above < 0 ? 'slack' : 'pull'; }
       if (a.plan === 'slack') I.slack = L.pull > .5 ? .9 : .6; else if (a.plan === 'wait') a.stroke = 0; else if ((a.stroke += dt) < .55) I.pull = L.pull * (.55 + L.gap) / .55 * dt; else if (a.stroke > .55 + L.gap) a.stroke = 0; return;
     }
-    if (!a.target && (a.rest -= dt) <= 0) { const free = this.players.filter(q => q !== p && !q.wait && q.k.up >= 1 && !this.fightOf(q)); if (free.length) { a.target = free[Math.random() * free.length | 0]; if (a.target.i && Math.random() < .35 && free.includes(this.me)) a.target = this.me; if (this.quiet > 9 && free.includes(this.me) && !this.players.some(q => q.ai?.target === this.me)) a.target = this.me; a.chase = 16; } else a.rest = 2; }
+    if (!a.target && (a.rest -= dt) <= 0) { const free = this.players.filter(q => q !== p && !q.wait && !q.away && q.k.up >= 1 && !this.fightOf(q)); if (free.length) { a.target = free[Math.random() * free.length | 0]; if (a.target.i && Math.random() < .35 && free.includes(this.me)) a.target = this.me; if (this.quiet > 9 && free.includes(this.me) && !this.players.some(q => q.ai?.target === this.me)) a.target = this.me; a.chase = 16; } else a.rest = 2; }
     let gx, gy, want = a.goal, push = .25;
     if (a.target) {
-      const q = a.target; if ((a.chase -= dt) < 0 || q.wait) { a.target = null; a.rest = L.rest * .6; return; }
-      const s = this.start(q), X = [mix(s[0], q.k.az, .72), mix(s[1], q.k.el, .72)], m = this.start(p), d = Math.hypot(X[0] - m[0], X[1] - m[1]) || 1; gx = X[0] + (X[0] - m[0]) / d * 9; gy = X[1] + (X[1] - m[1]) / d * 9; want = Math.min(400, q.k.L); push = .5;
+      const q = a.target; if ((a.chase -= dt) < 0 || q.wait || q.away) { a.target = null; a.rest = L.rest * .6; return; }
+      const s = this.hand(q), X = [mix(s[0], q.k.az, .72), mix(s[1], q.k.el, .72)], m = this.start(p), d = Math.hypot(X[0] - m[0], X[1] - m[1]) || 1; gx = X[0] + (X[0] - m[0]) / d * 9; gy = X[1] + (X[1] - m[1]) / d * 9; want = Math.min(400, q.k.L); push = .5;
     } else { // idle rivals fly across the sky, so that their dor lies slanting
       if ((a.aimT -= dt) <= 0) { a.aimT = 4 + Math.random() * 5; a.gx = -Math.sign(p.home || 1) * (4 + Math.random() * 30); a.gy = 9 + Math.random() * 15; } gx = a.gx; gy = a.gy; }
     gx = clamp(gx, -SIDE, SIDE); gy = clamp(gy, 7, 50); const dx = gx - k.az, dy = gy - k.el, d = Math.hypot(dx, dy); if (d > 2.5) { I.aim = Math.atan2(dx, dy); if (Math.abs(Math.atan2(Math.sin(I.aim - k.nose), Math.cos(I.aim - k.nose))) < .5) I.pull = push * Math.min(1, d / 10) * dt; }

@@ -2,16 +2,18 @@
 
 https://jaypatel-ctrl.github.io/Jay_Game/kite/
 
-This 3D game took the place of the earlier kite game on 29 December 2026. The earlier one, with online rooms (`online.js`), is in git history: `git show a3a306c:kite/online.js`.
+This 3D game took the place of the earlier kite game on 29 December 2026. The earlier one is in git history: `git show a3a306c:kite/online.js`.
 
-Built in three steps: (1) 3D scene and controls, (2) kite fight, scoring, night, solo rounds, (3) online rooms. Now at step 2. The picture turns itself upright with the phone's motion sensor, also when the phone's own rotation is locked; a phone held upright gets a tall layout.
+The picture turns itself upright with the phone's motion sensor, also when the phone's own rotation is locked; a phone held upright gets a tall layout.
 
-`index.html` is the whole game in one file. **Do not edit it**: change `src/` and run `npm i three@0.188.0 esbuild && node build.mjs index.html` here.
+`index.html` is the whole game in one file. **Do not edit it**: change `src/` and run `npm i three@0.188.0 peerjs@1.5.5 esbuild && node build.mjs index.html` here.
 
 - The nearest 14 kites of the other terraces (`extras`) can be cut like a rival's. The rules check the first player's dor exactly as it is drawn (`match.line`), so what crosses on the screen crosses in the game.
 - Flying follows Jay's own rules (27 December). On a loose dor the player's kite circles, a round in three seconds (`SPIN`), and a small arrow shows its nose; a pull sends it where the nose points, in any direction, and it keeps going that way for as long as the pulls go on. It levels out above the roofs and turns up at the sides of the sky. After `REST` seconds without a pull it slowly stands up. From a steady kite a straight pull climbs and a slanting pull or a tap leans it to that side. The view stays on the kite (`look` in `src/rules.js`), so the city swings around as it flies.
 - Pech (`handOf`): the kite above wins by fast kheench, the kite below by fast dheel, best in strong wind. Circling a full round and then pulling suddenly (gota) makes the rival's hand count for less for 2.5 seconds. Computer players choose by the same rule.
 - Wind: below `WEAK` the kite sinks unless it gets small tugs (thumka); above `STRONG`, hard pulling outside a pech tears the kite or snaps the dor (-3), after a warning. The button દોરી વીંટો, held down, winds the dor in; the kite lands and goes up again with fresh dor, without losing points.
+- `src/online.js`: rooms for up to 6 phones, connected directly with PeerJS (its free server only introduces the phones). Each phone flies its own kite and reports whose dor crosses its own on its screen; the room maker's phone judges the pech, flies the computer kites and keeps time and points. Everyone sees their own hands in front; the kites stand in the same part of the sky on every phone. Everything that arrives is checked before use. Raise the number in `PREFIX` when old and new copies can no longer play together.
+- A pech is short: a small pull (or dheel, from below) cuts in about half a second (`wear`, `handOf`). The cut kite drifts off on the wind with its dor trailing (`placeDrops`), and after losing your own you look after it.
 - `src/version.txt`: the version number shown on the menu. Raise it with every change: the page asks for `version.txt` when it opens and loads itself afresh if the phone kept an older copy.
 - `src/main.js`: scene, flying, hands, touch. `src/rules.js`: flying, pech, cutting, points and the computer players, without any drawing, so online rooms can use it too; test it with `node rules.test.mjs`. `src/patang.js`: kite designs. `src/sound.js`: tunes and sounds, all made in code. `src/page.html`: page and words.
 - `day.webp`, `night.webp`, `near_*.bin`, `roofs.json`: the city, made for this game with Blender. The picture (200 degrees wide, 70 up to 45 down) is laid over the real shapes of the nearby houses, so it costs a phone very little.

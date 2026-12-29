@@ -3,7 +3,7 @@ import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; impo
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
 import hp from '../half_pos.bin'; import hn from '../half_nor.bin'; import hc from '../half_col.bin'; import hi from '../half_idx.bin';
-import { Sound } from './sound.js'; import { STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js';
+import { Sound } from './sound.js'; import { STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js'; import * as online from './online.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -131,7 +131,8 @@ function moveHands(dt, t, k, input, gone) {
 let waves = [], waveT = 0, waveSide = 1, tugWas = 0, nod = 0, puffWas = 0, tenWas = .5; const UP = V(0, 1, 0), THREAD = .42; let chain = []; // THREAD: degrees between two points of the thread
 const buzz = n => { if (!sound.off) try { navigator.vibrate?.(n); } catch {} }; let rub = 0; // a small knock in the hand, on phones that can
 function place(dt, t) {
-  const k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 4.5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(k.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(k.el) : clamp(k.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
+  const lost = state.wait > 0 && match?.falling.find(f => f.owner === state && f.age < 4.5), look2 = lost || state.k, // after a cut you look after your kite as it flies off
+     k = state.k, input = state.input, e = 1 - Math.exp(-(state.on ? 4.5 : 2.6) * dt), idle = !state.on, gone = state.wait > 0, ty = idle ? Math.sin(t * .09) * 26 : clamp(look2.az, -edgeAz, edgeAz), tp = idle ? 3 + Math.sin(t * .13) * 3 : H > W ? look(look2.el) : clamp(look2.el - 15, -9, 34); const was = yaw; yaw += (ty * DEG - yaw) * e; if (dt) roll += (clamp((yaw - was) / dt * .07, -.05, .05) - roll) * Math.min(1, dt * 4); pitch += (tp * DEG - pitch) * e;
   lean.lerp(V(Math.sin(yaw) * .3 + Math.sin(t * .7) * .02, -k.tug * .035 + Math.sin(t * 1.5) * .008, -Math.cos(yaw) * .12 + k.tug * .08), Math.min(1, dt * 5)); cam.position.copy(lean); cam.rotation.set(pitch + k.tug * .008 * Math.sin(t * 31), -yaw, -roll + Math.sin(t * .6) * .004, 'YXZ'); cam.updateMatrixWorld();
   const f = wide * (idle ? 1 : zoom(k.L)); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * e; cam.updateProjectionMatrix(); }
   moveHands(dt, t, k, input, gone);
@@ -165,7 +166,7 @@ function nameTag(text, col) {
 const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null })), touchPoint = V(0, 0, 0);
 function placeRivals(t) {
   rivals.forEach((r, i) => {
-    const p = match?.players[i + 1], on = !!p && state.on && !p.wait; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && !!match.fightOf(match.me) && match.fightOf(p) === match.fightOf(match.me); if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
+    const p = match?.players.find(q => q.i === i + 1), on = !!p && state.on && !p.wait && !p.away; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && (net.phase !== 'menu' && !p.name.startsWith('🤖') || !!match.fightOf(match.me) && match.fightOf(p) === match.fightOf(match.me)); /* friends in a room always carry their name */ if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
     for (let j = 0; j <= r.dor.n; j++) { const u = j / r.dor.n, q = r.dor.pts[j].lerpVectors(a, W0, u); q.y -= sag * 4 * u * (1 - u) * (f ? .3 : 1); }
     if (f && f.a === match.me) { // in a pech with you the two dor really touch: both are drawn through one point
       const n = dirOf(f.at.az, f.at.el); let best = 1e9, bi = 1; r.dor.pts.forEach((q, j) => { const g = q.angleTo(n); if (g < best) { best = g; bi = j; } }); touchPoint.copy(n).multiplyScalar(r.dor.pts[bi].length()); const push = touchPoint.clone().sub(r.dor.pts[bi]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(touchPoint.length() * .0016));
@@ -181,7 +182,10 @@ const onScreen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) 
 function placeDrops(dt, t) {
   drops.forEach((d, i) => {
     const f = match?.falling[i]; d.kite.visible = d.dor.m.visible = !!f; if (!f) { d.ring.hidden = true; return; } d.kite.material = papers[f.kite];
-    setKite(d.kite, { az: f.az, el: f.el, L: f.L, ten: .1, va: 0, nose: f.nose + Math.sin(f.age * 1.9) * 1.1 }, t); const s = kiteSize(f.L), o = d.kite.position; for (let j = 0; j <= 40; j++) { const c = j * .52 - t * 2.4, w = Math.min(j, 14) * s * .045; d.dor.pts[j].set(o.x - f.va * j * s * .012 + Math.sin(c) * w, o.y - j * s * .13 + Math.cos(c) * w * .9, o.z); } // cut string curls d.dor.draw(cam.position, () => .0008);
+    // it tumbles away on the wind with its cut dor hanging behind it in a long wave. A little larger than life, so that you can watch it go
+    setKite(d.kite, { az: f.az, el: f.el, L: f.L, ten: .1, va: 0, nose: f.nose + Math.sin(f.age * 1.9) * .8 }, t); const s = Math.max(kiteSize(f.L), f.L * .02), o = d.kite.position, side = Math.sign(f.va) || 1; d.kite.scale.setScalar(s); d.kite.updateMatrixWorld(); W0.set(0, .1, .02); d.kite.localToWorld(W0); tmp.crossVectors(cam.getWorldDirection(tmp), UP).normalize();
+    const open = Math.min(1, .35 + f.age * .5); for (let j = 0; j <= 40; j++) { const u = j / 40, wave = Math.sin(u * 9 - t * 3.2) * u * 1.1 + Math.sin(u * 21 - t * 5) * u * .25; d.dor.pts[j].copy(W0).addScaledVector(tmp, (-side * u * 7 * open + wave) * s); d.dor.pts[j].y -= (u * 9 + Math.cos(u * 8 - t * 2.6) * u * .8) * s * (1.35 - open * .5); }
+    d.dor.draw(cam.position, () => .0011);
     const q = onScreen(o); d.ring.hidden = !q.ok || f.owner === match.me; d.ring.style.transform = `translate(${q.x}px,${q.y}px)`;
   });
 }
@@ -239,12 +243,12 @@ function note(s) { const d = document.createElement('div'); d.textContent = s; $
 function happen(e) {
   const me = match.me;
   if (e.type === 'cut') {
-    crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(...(e.x ? e.x.k : [e.l.k.az, e.l.k.el])); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
-    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે! +૧૦', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; };
+    crowdU.joy.value = 1; sound.cheer(e.w === me ? 1 : .55); if (night) burst(e.f.az, e.f.el); const who = e.l ? e.l.name + ' નો' : 'બીજી અગાશીનો'; buzz(e.w === me ? 70 : 0);
+    if (e.l === me) buzz([90, 50, 160]); if (e.w === me && e.x && !e.bonus) pop('કાયપો છે! +૧૦', '', 'win little'); else if (e.w === me) pop('કાયપો છે!', `${who} પતંગ કાપ્યો +૧૦` + (e.bonus ? '   સળંગ ત્રણ! +૧૫' : ''), 'win'); else if (e.l === me) { winding = false; pop('કાયપો છે!', `${e.w.name} એ તમારો પતંગ કાપ્યો −૩`, 'lose'); touch = null; state.input.slack = 0; };
     if (e.w === me && ++caughtTip < 4) tip('👆 કપાયેલા પતંગ પર ટેપ કરો = <b>પકડો +૫</b>', 5);
   } else if (e.type === 'grab') { if (e.p === me) { pop('પકડ્યો!', '+૫', 'win'); sound.chime(); } }
   else if (e.type === 'strain') { tip('⚠️ પવન જોરમાં છે! ધીમે ખેંચો કે <b>ઢીલ આપો</b>', 2.5); buzz([60, 40, 60]); }
-  else if (e.type === 'broke') { pop(e.torn ? 'પતંગ ફાટ્યો!' : 'દોરી તૂટી!', 'જોરદાર પવનમાં બહુ ઝડપથી ખેંચ્યું −૩', 'lose'); sound.zing(); buzz([90, 50, 160]); touch = null; state.input.slack = 0; }
+  else if (e.type === 'broke' && e.p !== me || e.type === 'land' && e.p !== me) {} else if (e.type === 'broke') { pop(e.torn ? 'પતંગ ફાટ્યો!' : 'દોરી તૂટી!', 'જોરદાર પવનમાં બહુ ઝડપથી ખેંચ્યું −૩', 'lose'); sound.zing(); buzz([90, 50, 160]); touch = null; state.input.slack = 0; }
   else if (e.type === 'land') { pop('પતંગ ઊતર્યો', 'નવી દોરી સાથે ફરી ચગે છે', 'little'); sound.flap(); winding = false; }
   else if (e.type === 'pech' && e.a === me) { sound.zing(); navigator.vibrate?.(60); } else if (e.type === 'touch') { sound.zing(); buzz(30); } else if (e.type === 'free' && e.a === me) {} else if (e.type === 'end') finish(e.rank);
 }
@@ -256,7 +260,7 @@ function advice(k) {
   return good ? [up ? 'ઝડપી ખેંચ! ચાલુ રાખો' : windy(k) > .6 ? 'પવન સાથે ઢીલ! ચાલુ રાખો' : 'લાંબી ઢીલ! ચાલુ રાખો', 1] : [where + (up ? 'ઝડપથી ખેંચો ⬇' : 'ઝડપથી ઢીલ આપો ⬆'), k.act === 'still' ? -1 : 0];
 }
 function board() {
-  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = gu(p.score).replace('-', '−'); }); while (box.children.length > match.players.length) box.lastChild.remove();
+  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); d.style.opacity = p.away ? .5 : ''; if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = gu(p.score).replace('-', '−'); }); while (box.children.length > match.players.length) box.lastChild.remove();
 }
 function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = (k.windX > 0 ? '→' : '←') + (k.wind > STRONG ? ' જોરદાર પવન' : k.wind < WEAK ? ' ધીમો પવન' : ''); if (k.wind < WEAK - .05 && !lullTold && !wait && lesson > 2) { lullTold = true; if (++lullTips < 4) tip('પવન ધીમો છે: નાના <b>ઠુમકા</b> મારો, પતંગ ઉપર રહેશે', 5); } else if (k.wind > WEAK + .1) lullTold = false; $('wind').classList.toggle('strong', k.wind > STRONG); $('reel').hidden = wait || k.up < 1; $('reel').classList.toggle('on', winding); $('clock').textContent = gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
@@ -266,7 +270,7 @@ function showHud() {
 }
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 function finish(rank) {
-  state.on = false; touch = null; const top = rank[0], tie = rank.filter(p => p.score === top.score && p.cuts === top.cuts && p.lost === top.lost); $('hud').hidden = true; $('end').hidden = false; crowdU.joy.value = 1; sound.cheer(1); sound.quiet();
+  state.on = false; touch = null; $('replay').hidden = net.phase !== 'menu' && !net.host; $('hold').textContent = net.phase !== 'menu' && !net.host ? (net.names[0] || 'મિત્ર') + ' ફરી શરૂ કરે તેની રાહ જુઓ…' : ''; const top = rank[0], tie = rank.filter(p => p.score === top.score && p.cuts === top.cuts && p.lost === top.lost); $('hud').hidden = true; $('end').hidden = false; crowdU.joy.value = 1; sound.cheer(1); sound.quiet();
   $('who').textContent = tie.length > 1 ? 'બરાબરી! ' + tie.map(p => p.name).join(', ') : top.i === 0 ? '🏆 તમે જીત્યા!' : '🏆 ' + top.name + ' જીત્યા!'; const tb = $('rows'); tb.textContent = '';
   rank.forEach((p, i) => { const tr = tb.insertRow(); if (p.i === 0) tr.className = 'me'; for (const v of [gu(i + 1), p.name, gu(p.cuts), gu(p.caught), gu(p.lost), gu(p.score).replace('-', '−')]) tr.insertCell().textContent = v; });
 }
@@ -293,17 +297,49 @@ let mins = 3, count = 3, level = 0, myKite = 0, wantNight = 1;
 pickRow('mins', v => mins = v); pickRow('level', v => level = v); pickRow('light', v => { wantNight = v; setNight(!!v); }); pickRow('count', v => { count = v; [...document.querySelectorAll('.friend')].forEach((q, i) => q.hidden = i >= v); });
 PATTERNS.forEach((p, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 120; drawPattern(c.getContext('2d'), 120, p); b.dataset.v = i; b.setAttribute('aria-pressed', i === 0); b.setAttribute('aria-label', 'પતંગ ' + gu(i + 1)); b.append(c); $('kites').append(b); }); pickRow('kites', v => myKite = v);
 $('showRules').onclick = () => { $('setup').hidden = true; $('rules').hidden = false; }; $('closeRules').onclick = () => { $('setup').hidden = false; $('rules').hidden = true; };
-$('home').onclick = () => { $('end').hidden = true; $('menu').hidden = false; match = null; };
-const clean = s => s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14);
-async function begin() {
-  const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return; } $('err').textContent = ''; document.activeElement?.blur(); sound.start();
-  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} winding = false; window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {});
-  const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite), order = [2, 0, 1, 3, 4]; // friends fill the roofs from the middle
-  await setNight(!!wantNight); match = new Match({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level, homes: [{ az: 0 }, ...HOMES], extras }); state = match.me; state.on = true; mine.material = papers[myKite];
-  rivals.forEach((r, i) => { if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } const p = match.players[i + 1]; if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); } });
-  $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; learnT = 0; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name;
+$('home').onclick = () => { if (net.phase !== 'menu') { online.leave(); outside(''); return; } $('end').hidden = true; $('menu').hidden = false; match = null; };
+const clean = online.clean, net = online.net; let together = false, bots = 0; // together: with friends in a room
+function ready() { // the player's name, or nothing if it is missing. Must run in a tap: phones allow sound and the motion sensor only then
+  const name = clean($('name').value); if (!name) { $('err').textContent = 'પહેલા તમારું નામ લખો'; $('name').focus(); return ''; } $('err').textContent = ''; document.activeElement?.blur(); sound.start(); window.DeviceMotionEvent?.requestPermission?.().catch(() => {}); return name;
 }
-$('go').onclick = $('replay').onclick = begin;
+const full = () => { try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } catch {} }, awake = () => navigator.wakeLock?.request('screen').catch(() => {});
+function dress() { // kites and names of the others
+  rivals.forEach((r, i) => { const p = match.players.find(q => q.i === i + 1); if (r.tag && r.tag.userData.name === p?.name) return; if (r.tag) { scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; } if (p) { r.kite.material = papers[p.kite]; r.tag = nameTag(p.name, NAME_COL[i + 1]); r.tag.userData.name = p.name; r.tag.visible = false; } });
+}
+function play(options) {
+  winding = false; touch = null; match = new Match({ level: 0, homes: [{ az: 0 }, ...HOMES], extras, ...options }); state = match.me; state.on = true; mine.material = papers[state.kite]; dress(); awake();
+  $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; $('notes').textContent = ''; $('pop').hidden = true; risen = false; learnT = 0; lesson = keep.get() ? 3 : 0; tip('પતંગ ચગે છે…', 1e9); $('song').textContent = '🎵 ' + sound.name; $('leave').hidden = net.phase === 'menu'; return match;
+}
+async function begin() {
+  const name = ready(); if (!name) return; full(); const names = [name, ...[...document.querySelectorAll('.friend')].slice(0, count).map((q, i) => '🤖 ' + (clean(q.value) || 'કોમ્પ્યુટર ' + gu(i + 1)))], free = PATTERNS.map((_, i) => i).filter(i => i !== myKite);
+  await setNight(!!wantNight); play({ names, kites: [myKite, ...names.slice(1).map((_, i) => free[i])], mins, level });
+}
+// ---- a room with friends ----
+const card = id => { for (const c of ['setup', 'rules', 'lobby']) $(c).hidden = c !== id; $('menu').hidden = !id; if (id) $('end').hidden = $('hud').hidden = true; };
+const busy = on => { for (const b of ['make', 'join', 'go']) $(b).disabled = on; };
+function mode(v) { together = !!v; $('setup').classList.toggle('net', together); $('setup').classList.toggle('invited', !!online.invited && together); }
+function outside(text) { state.on = false; match = null; sound.quiet(); busy(false); mode(1); card('setup'); $('err').textContent = text; } // back at the first card, after a room
+online.setup({
+  home: outside, status: text => note(text), add: dress, over: finish,
+  wait(text) { if (net.phase === 'menu') $('err').textContent = text; else if (net.phase === 'lobby') $('wait').textContent = text; },
+  start(o) { setNight(!!o.night); return play(o); },
+  lobby() {
+    state.on = false; match = null; sound.quiet(); busy(false); $('err').textContent = ''; $('code').textContent = net.code; const ul = $('people'); ul.textContent = ''; const slots = Object.keys(net.names).map(Number);
+    for (const s of slots) { const li = document.createElement('li'), t = document.createElement('span'); t.textContent = (s ? '🪁 ' : '👑 ') + net.names[s] + (s === net.slot ? ' (તમે)' : ''); li.append(t); if (net.host && s) { const b = document.createElement('button'); b.textContent = '✕'; b.setAttribute('aria-label', net.names[s] + ' ને કાઢો'); b.onclick = () => { if (b.dataset.sure) online.kick(s); else { b.dataset.sure = 1; b.textContent = 'કાઢી મૂકો?'; } }; li.append(b); } ul.append(li); }
+    $('hostOnly').hidden = $('begin').hidden = !net.host; $('begin').disabled = slots.length < 2; $('lock').textContent = net.locked ? '🔒 રૂમ લૉક છે. ખોલવા દબાવો' : '🔓 બધા આવી ગયા? રૂમ લૉક કરો';
+    $('wait').textContent = net.host ? (slots.length < 2 ? 'મિત્રોની રાહ જોવાય છે… લિંક મોકલીને અહીં પાછા આવો અને આ પેજ ખુલ્લું રાખો.' : 'બધા આવી જાય એટલે ચગાવો!') : (net.names[0] || 'મિત્ર') + ' શરૂ કરે તેની રાહ જુઓ…'; card('lobby');
+  },
+}, PATTERNS.length);
+pickRow('with', mode); pickRow('bots', v => bots = v);
+$('make').onclick = () => { const name = ready(); if (!name) return; busy(true); $('err').textContent = 'રૂમ બને છે…'; online.create({ name, kite: myKite }); };
+$('join').onclick = () => { const name = ready(), room = online.invited || $('room').value.trim().toUpperCase(); if (!name) return; if (!/^[A-Z]{6}$/.test(room)) { $('err').textContent = 'મિત્રે મોકલેલો ૬ અક્ષરનો કોડ લખો'; return; } busy(true); full(); $('err').textContent = 'જોડાય છે…'; online.join({ name, kite: myKite }, room); };
+$('invite').onclick = async () => {
+  const url = location.origin + location.pathname + '#r=' + net.code, text = '🪁 પતંગ લડાવવા આવો! રૂમ ' + net.code; try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ' ' + url); $('wait').textContent = 'લિંક કૉપિ થઈ. WhatsApp માં મોકલો.'; } catch { $('wait').textContent = url; }
+};
+$('lock').onclick = online.lock; $('begin').onclick = () => { full(); online.start({ mins, night: wantNight, bots, level }); }; $('out').onclick = () => { online.leave(); outside(''); };
+{ let sure = 0; $('leave').onclick = () => { if (sure) { clearTimeout(sure); sure = 0; $('leave').textContent = '✕'; online.leave(); outside(''); } else { $('leave').textContent = 'રૂમ છોડો?'; sure = setTimeout(() => { sure = 0; $('leave').textContent = '✕'; }, 2500); } }; }
+$('go').onclick = begin; $('replay').onclick = () => net.phase === 'menu' ? begin() : online.toLobby();
 // the firki: held down, it winds the dor in and the kite comes down
 let winding = false, learnT = 0; // learnT: seconds of lessons; nobody fights you meanwhile, for half a minute at most
  $('reel').addEventListener('pointerdown', e => { winding = true; try { $('reel').setPointerCapture(e.pointerId); } catch {} }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('reel').addEventListener(n, () => winding = false); addEventListener('blur', () => winding = false);
@@ -314,7 +350,8 @@ function step(dt, t) {
   crowdU.t.value = t; crowdU.joy.value = Math.max(0, crowdU.joy.value - dt * .3);
   if (state.on) {
     const held = state.k.held; state.input.wind = winding && !state.wait; if (state.input.slack > .15) done('slack', dt); if (risen && lesson < 3) { if ((learnT += dt) > 30) { lesson = 3; teach(); } else state.k.safe = Math.max(state.k.safe, .6); } match.step(dt); if (held === 0 && state.k.held > 0) { sound.flap(); buzz(26); if (Math.abs(state.k.nose) > .5) done('aim', 1); } if ((match.fightOf(state) || match.rub) && (rub -= dt) < 0) { rub = .16; buzz(14); } if (state.wait > 0) { sound.play({ rate: 0, wind: gust(match.t), ten: .2 }, dt); risen = false; } else { sound.play(state.k, dt, match.fightOf(state) || match.rub); if (state.k.up >= 1 && !risen) { risen = true; teach(); } }
-    if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) happen(e);
+    if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) { online.relay(e); happen(e); } if (state.on) online.frame(dt);
+    const away = net.lost; $('lost').hidden = !away; if (away) $('lost').textContent = net.away ? 'ફરી જોડાય છે…' : (net.names[0] || 'મિત્ર') + ' ના ફોનની રાહ જોવાય છે…';
   }
   place(dt, t); pointNose(); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
@@ -326,9 +363,9 @@ function loopFrame(now) {
 people(); loadCity().then(() => setNight(true)).then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
 // A phone can keep an old copy of this page for a while. Ask for the newest version number, and open the page afresh if this copy is older. Never in the middle of a round.
 async function newest() {
-  if (state.on || !location.protocol.startsWith('http')) return; try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (state.on || !/^\d{1,5}$/.test(v) || Number(v) <= Number(VERSION) || $('name').value) return;
+  if (state.on || net.phase !== 'menu' || !location.protocol.startsWith('http')) return; try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (state.on || net.phase !== 'menu' || !/^\d{1,5}$/.test(v) || Number(v) <= Number(VERSION) || $('name').value) return;
     const u = new URL(location.href); if (u.searchParams.get('v') === v) return; u.searchParams.set('v', v); location.replace(u); } catch {} // without the internet the copy at hand is good enough
 }
-if (/^#r=/i.test(location.hash)) $('err').textContent = 'ઓનલાઇન રૂમ હમણાં બંધ છે. ફોન સાથે રમી શકાય.'; // an invitation to the earlier game, which had online rooms
+if (online.invited) { mode(1); $('asked').textContent = 'રૂમ ' + online.invited; } // an invite link offers only name, kite and join
 newest(); document.addEventListener('visibilitychange', () => { if (!document.hidden) newest(); }); addEventListener('pageshow', e => { if (e.persisted) newest(); });
-window.GAME = { get match() { return match; }, step, draw, renderer };
+window.GAME = { net, online, get match() { return match; }, step, draw, renderer };
