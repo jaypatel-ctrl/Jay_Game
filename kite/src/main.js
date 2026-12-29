@@ -329,5 +329,6 @@ async function newest() {
   if (state.on || !location.protocol.startsWith('http')) return; try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (state.on || !/^\d{1,5}$/.test(v) || Number(v) <= Number(VERSION) || $('name').value) return;
     const u = new URL(location.href); if (u.searchParams.get('v') === v) return; u.searchParams.set('v', v); location.replace(u); } catch {} // without the internet the copy at hand is good enough
 }
+if (/^#r=/i.test(location.hash)) $('err').textContent = 'ઓનલાઇન રૂમ હમણાં બંધ છે. ફોન સાથે રમી શકાય.'; // an invitation to the earlier game, which had online rooms
 newest(); document.addEventListener('visibilitychange', () => { if (!document.hidden) newest(); }); addEventListener('pageshow', e => { if (e.persisted) newest(); });
 window.GAME = { get match() { return match; }, step, draw, renderer };
