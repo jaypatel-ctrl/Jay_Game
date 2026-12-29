@@ -8,7 +8,7 @@ const tyre = (a, stiff) => Math.sin(1.45 * Math.atan(stiff * a));
 
 export function step(c, input, dt, help, events = []) { // input: gas and brake 0/1, steer -1 to 1; help: 0 real, 1 easy
   if (c.fall) { const f = c.fall; f.vy -= G * dt; c.x += f.vx * dt; c.z += f.vz * dt; c.y += f.vy * dt; f.roll += f.w * dt; f.t += dt; return; }
-  c.gas += clamp((input.gas ? 1 : 0) - c.gas, -5 * dt, 1.5 * dt); c.brake += clamp((input.brake ? 1 : 0) - c.brake, -7 * dt, 1.15 * dt); c.steer += clamp(input.steer - c.steer, -3.6 * dt, 3.6 * dt);
+  c.gas += clamp((input.gas ? 1 : 0) - c.gas, -5 * dt, 1.5 * dt); c.brake += clamp((input.brake ? 1 : 0) - c.brake, -7 * dt, 1.15 * dt); c.steer += (input.steer - c.steer) * (1 - Math.exp(-dt * 11));
   const n = Math.max(1, Math.ceil(dt / .005)), h = dt / n; for (let i = 0; i < n; i++) sub(c, h, help, input); const p = locate(c.x, c.z, c.s); c.s = p.s; c.lat = p.lat; edges(c, dt, events); for (const q of SAFE) if (c.s > q + 5 && q > c.safe) { c.safe = q; events.push(['safe', q]); }
   const speed = Math.hypot(c.u, c.v); if (c.slip > .15 && speed > 3.5) { c.sliding += dt; c.calm = 0; } else if (c.sliding) { c.calm += dt; if (c.calm > .45) { if (c.sliding > .35 && !c.hurt) { c.saves++; events.push(['save']); } c.sliding = 0; c.hurt = 0; } }
 }
@@ -16,7 +16,7 @@ function sub(c, h, help, input) {
   const mu = c.mu = grip(c.s, c.lat) * (c.off ? .75 : 1), p = Math.max(.01, Math.hypot(c.u, c.v)), beta = c.u > 1 ? Math.atan2(c.v, c.u) : 0; c.slip = c.u > 1 ? Math.abs(beta) : p > 2.5 ? 1 : 0;
   // steering: less lock at speed; the wheels are free to point the way the car is sliding
   const most = lerp(.56, .1, smooth(2, 27, Math.abs(c.u))); c.delta = clamp(c.steer * most + clamp(beta, -.5, .5) * (.25 + .5 * help) * smooth(3, 7, c.u), -.62, .62);
-  let push = 0, br = 0; const back = input.brake && c.u < .6; if (back) push = -c.brake * 2.2 * smooth(-5, -2, c.u); else br = c.brake; const gas = c.gas * (input.brake ? 0 : 1); if (gas) { if (c.u < -.5) br = Math.max(br, .6); else push = gas * Math.min(4.3, 62 / Math.max(5, c.u)); }
+  let push = 0, br = 0; br = c.brake; const gas = c.gas * (input.brake ? 0 : 1); if (gas) { if (input.back) { if (c.u > .5) br = Math.max(br, .5); else push = -gas * 3 * smooth(-5.5, -3, c.u); } else if (c.u < -.5) br = Math.max(br, .6); else push = gas * Math.min(4.3, 62 / Math.max(5, c.u)); }
   const Nf = G * B / (A + B) - c.ax * .25, Nr = G * A / (A + B) + c.ax * .25, dir = Math.sign(c.u) || 0; const axle = (N, drive, stop, alpha) => {
     const max = mu * N; let fx = drive - stop * dir * Math.min(1, Math.abs(c.u) * 2), side = 1, over = 0; const lim = max * .92; if (help && drive && Math.abs(fx) > lim * .8) fx = lerp(fx, Math.sign(fx) * lim * .8, .85 * help); if (help && stop && Math.abs(fx) > lim * .8) fx = lerp(fx, Math.sign(fx) * lim * .8, .5 * help);
     if (Math.abs(fx) > lim) { over = clamp(Math.abs(fx) / lim - 1, 0, 1); fx = Math.sign(fx) * max * .84; side = lerp(.6, .28, over); } else side = Math.sqrt(1 - (fx / max) ** 2); return { fx, fy: -max * side * tyre(alpha, lerp(6, 10, smooth(.3, .9, mu))), over };

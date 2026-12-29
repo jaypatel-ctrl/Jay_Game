@@ -1,21 +1,23 @@
 // The mountain and its road. No drawing here, so the tests can use it too.
 // x and z lie flat, y is up. A heading of 0 looks along +x and grows to the right.
+import { PLACES } from './places.js';
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 export function noise(x, z) { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v) * 2 - 1; }
 export const fbm = (x, z) => noise(x, z) * .55 + noise(x * 2.1 + 7, z * 2.1) * .28 + noise(x * 4.3, z * 4.3 + 3) * .17;
 
-const SLOPE = .42, GRADE = .05, TIGHT = 1 / 14, LENGTH = 3100;
+export let place = PLACES[0]; const GRADE = .05, TIGHT = 1 / 14, LENGTH = 3100;
 export function mountain(x, z) { // the slope before the road was cut into it
-  const w = z + 28 * Math.sin(x / 70 + z / 190) + 12 * Math.sin(x / 31 + 1.3 - z / 90);
+  const w = z + place.amp[0] * Math.sin(x / 70 + z / 190 + place.ph) + place.amp[1] * Math.sin(x / 31 + 1.3 - z / 90 + place.ph * 1.7), SLOPE = place.slope;
   if (w > -90) return SLOPE * w; const low = -90 * SLOPE - SLOPE * 120 * (1 - Math.exp((w + 90) / 120)); return w < -330 ? low + (-330 - w) * .55 : low;
 }
 function gradient(x, z) { const e = 2; return [(mountain(x + e, z) - mountain(x - e, z)) / (2 * e), (mountain(x, z + e) - mountain(x, z - e)) / (2 * e)]; }
 
-export const road = build();
+export const SAFE = [80, 480, 900, 1270, 1620, 1950, 2330, 2650]; // after a fall the car goes back to the last of these
+export let road, ICE, HEAPS;
 function build() { // walk along the slope at a steady climb, with a hairpin at each turning place
-  const turns = [175, -120, 215, -205, 40, -230, 200, -200]; let x = -190, z = 0, th = 0, k = 0, way = 1, leg = 0; const X = [], Z = [], T = [], K = [], raw = [];
+  const turns = place.turns; let x = -190, z = 0, th = 0, k = 0, way = 1, leg = 0; const X = [], Z = [], T = [], K = [], raw = [];
   for (let i = 0; i <= LENGTH; i++) {
     X.push(x); Z.push(z); T.push(th); K.push(k); raw.push(mountain(x, z)); if (way > 0 ? x > turns[leg] : x < turns[leg]) { way = -way; leg++; }
     const [gx, gz] = gradient(x, z), g = Math.hypot(gx, gz), up = Math.atan2(gz, gx), lift = Math.asin(clamp(GRADE / g, 0, .9)), want = up - way * (Math.PI / 2 - lift);
@@ -29,7 +31,7 @@ function build() { // walk along the slope at a steady climb, with a hairpin at 
   // side -1 is left, 1 is right: is there a drop, and does a wall of painted stones stand there?
   const drop = side => K.map((_, i) => { const d = W[i] + 7; return Y[i] - mountain(X[i] - Math.sin(T[i]) * d * side, Z[i] + Math.cos(T[i]) * d * side); });
   r.drop = { [-1]: drop(-1), 1: drop(1) };
-  r.wall = {}; for (const side of [-1, 1]) r.wall[side] = K.map((k, i) => { if (r.drop[side][i] < 1.2) return 0; if (i > n - 60 || Math.abs(k) > .045) return 1; return hash(Math.floor(i / 9), side + 5) < .2 && i > 130 ? 0 : 1; });
+  r.wall = {}; for (const side of [-1, 1]) r.wall[side] = K.map((k, i) => { if (r.drop[side][i] < 1.2) return 0; if (i > n - 60 || Math.abs(k) > .04 || SAFE.some(q => i > q - 10 && i < q + 70)) return 1; return hash(Math.floor(i / 9), side + 5) < .2 && i > 130 ? 0 : 1; });
   return r;
 }
 export function at(s, lat = 0) { // a place on the road, `lat` metres right of the middle
@@ -50,9 +52,11 @@ export function ground(x, z) { // the finished ground
   const up = h > q.y, t = up ? smooth(1.7, 7.5, q.edge) : smooth(1.6, 8.5, q.edge); if (up) y += 2.2 * smooth(2, 7, q.edge) * (1 - smooth(9, 24, q.edge)) + noise(x / 3, z / 3) * .7 * smooth(2.5, 5, q.edge); return lerp(q.y - .22, y, t);
 }
 // What the weather does along the way: 0 to 1
-export const snowAt = s => smooth(520, 1250, s), nightAt = s => smooth(1950, 2450, s);
-export const ICE = [1330, 1475, 1660, 1815, 1990, 2140, 2290, 2440, 2600, 2760, 2900].map((s, i) => ({ s, len: 7 + hash(i, 3) * 6, lat: hash(i, 9) * 3 - 2, w: 2.2 + hash(i, 4) }));
-export const HEAPS = [[1140, -1], [1405, 1], [1580, -1], [1880, -1], [2060, 1], [2215, -1], [2385, 1], [2680, -1]].map(([s, side]) => ({ s, lat: side * (at(s).w - 1.1), r: 1.25 }));
-export const SAFE = [80, 480, 900, 1270, 1620, 1950, 2330, 2650]; // after a fall the car goes back to the last of these
-export const START = 80, END = road.n - 34;
-export function grip(s, lat) { let m = lerp(.95, .33, snowAt(s)); for (const p of ICE) if (Math.abs(s - p.s) < p.len && Math.abs(lat - p.lat) < p.w) m = Math.min(m, .15); return m; }
+const cover = s => lerp(place.first, 1, smooth(...place.cover, s)); export const snowAt = s => place.rain ? 0 : cover(s), wetAt = s => place.rain ? cover(s) : 0, nightAt = s => smooth(...place.night, s);
+export function setPlace(i) { // makes the mountain, the road, the ice (or mud) and the heaps of one location
+  place = PLACES[i]; road = build(); ICE = []; for (let s = place.slick[0]; s < 2930; s += place.slick[1]) ICE.push(s + hash(s, i) * 30); ICE = ICE.map((s, i) => ({ s, len: 7 + hash(i, 3) * 6, lat: hash(i, 9) * 3 - 2, w: 2.2 + hash(i, 4) }));
+  HEAPS = [[1140, -1], [1405, 1], [1580, -1], [1880, -1], [2060, 1], [2215, -1], [2385, 1], [2680, -1]].map(([s, side]) => ({ s, lat: side * (at(s).w - 1.1), r: 1.25 }));
+}
+setPlace(0);
+export const START = 80, END = LENGTH + 1 - 34;
+export function grip(s, lat) { let m = lerp(.95, place.low, cover(s)); for (const p of ICE) if (Math.abs(s - p.s) < p.len && Math.abs(lat - p.lat) < p.w) m = Math.min(m, place.rain ? .24 : .15); return m; }
