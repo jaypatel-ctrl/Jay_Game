@@ -1,6 +1,6 @@
 # Bolu English
 
-Learn English through Gujarati or Hindi: 12 topics with 4 lessons each, 5 daily tasks, questions and answers, and a robot called Bolu to talk with.
+Learn English through Gujarati or Hindi: 12 topics with 5 lessons each, 6 daily tasks, questions and answers, and a robot called Bolu to talk with.
 
 - `lessons.js`: all words, sentences, questions, prepared talks and common mistakes. The format is explained at the top of the file.
 - `app.js`: the pages, exercises, progress and voice.

@@ -1,6 +1,6 @@
 // Newest copy when there is internet, the saved copy when there is none.
 const CACHE = 'bolu-english';
-const FILES = ['./', 'style.css?v=1', 'lessons.js?v=1', 'app.js?v=1', 'manifest.webmanifest', 'icons/icon-192.png'];
+const FILES = ['./', 'style.css?v=2', 'lessons.js?v=2', 'app.js?v=2', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

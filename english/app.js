@@ -24,6 +24,8 @@ const T = {
   words: ['6 શબ્દો યાદ કરો', '6 शब्द याद करें'], wordsS: ['શીખેલા શબ્દો ફરીથી', 'सीखे हुए शब्द दोबारा'],
   qa: ['5 સવાલના જવાબ આપો', '5 सवालों के जवाब दें'], qaS: ['અંગ્રેજીમાં સવાલ-જવાબ', 'अंग्रेज़ी में सवाल-जवाब'],
   talk: ['બોલુ સાથે વાત કરો', 'बोलू से बात करें'], talkS: ['એક વાતચીત પૂરી કરો', 'एक बातचीत पूरी करें'],
+  writing: ['5 વાક્ય અંગ્રેજીમાં લખો', '5 वाक्य अंग्रेज़ी में लिखें'], writingS: ['સવાલ ગુજરાતીમાં, જવાબ તમે અંગ્રેજીમાં લખો', 'सवाल हिंदी में, जवाब आप अंग्रेज़ी में लिखें'],
+  hint: ['મદદ', 'मदद'], nearly: ['લગભગ સાચું! બરાબર આમ લખાય:', 'लगभग सही! ठीक ऐसे लिखते हैं:'], one: ['સાચો જવાબ આમ લખાય:', 'सही जवाब ऐसे लिखते हैं:'],
   speak: ['3 વાક્ય બોલો', '3 वाक्य बोलें'], speakS: ['સાંભળો, પછી મોટેથી બોલો', 'सुनिए, फिर ज़ोर से बोलिए'],
   done: ['થઈ ગયું', 'हो गया'], cont: ['આગળ', 'आगे'], check: ['તપાસો', 'जाँचें'], skip: ['છોડી દો', 'छोड़ दें'], close: ['બંધ કરો', 'बंद करें'],
   newWord: ['નવો શબ્દ', 'नया शब्द'], pickMean: ['આનો અર્થ શું?', 'इसका मतलब क्या है?'], pickEn: ['અંગ્રેજીમાં શું કહેવાય?', 'अंग्रेज़ी में क्या कहेंगे?'],
@@ -49,7 +51,7 @@ const T = {
   noWords: ['હજી કોઈ શબ્દ નથી. પહેલો પાઠ કરો એટલે શબ્દો અહીં આવશે.', 'अभी कोई शब्द नहीं है। पहला पाठ कीजिए, शब्द यहाँ आ जाएँगे।'],
   install: ['ફોનમાં ઍપની જેમ રાખો', 'फ़ोन में ऐप की तरह रखें'], installS: ['બ્રાઉઝરના મેનૂમાં “Add to Home screen” દબાવો.', 'ब्राउज़र के मेन्यू में “Add to Home screen” दबाएँ।'],
   saved: ['તમારી પ્રગતિ આ ફોનના બ્રાઉઝરમાં જ સચવાય છે.', 'आपकी प्रगति इसी फ़ोन के ब्राउज़र में सहेजी जाती है।'],
-  parts: [['શબ્દ', 'शब्द'], ['શબ્દ', 'शब्द'], ['વાત', 'बात'], ['ટેસ્ટ', 'टेस्ट']]
+  parts: [['શબ્દ', 'शब्द'], ['શબ્દ', 'शब्द'], ['વાત', 'बात'], ['ટેસ્ટ', 'टेस्ट'], ['લખો', 'लिखें']]
 };
 const t = k => T[k][S.lang === 'hi' ? 1 : 0];
 const mine = o => o[S.lang];
@@ -74,7 +76,7 @@ function save() {
 }
 const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const dayNo = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
-const TASKS = [['lesson', '📘'], ['words', '🔁'], ['qa', '❓'], ['talk', '🤖'], ['speak', '🎤']];
+const TASKS = [['lesson', '📘'], ['words', '🔁'], ['qa', '❓'], ['writing', '✍️'], ['talk', '🤖'], ['speak', '🎤']];
 const doneToday = () => S.days[dayKey()] || [];
 function streak() { let n = 0, i = doneToday().length ? 0 : 1; while ((S.days[dayKey(i)] || []).length) { n++; i++; } return n; }
 function finishTask(id) {   // extra points the first time each day
@@ -85,7 +87,7 @@ function finishTask(id) {   // extra points the first time each day
 function remember(id, ok) {   // words come back after 1, 2, 4, 8, then 16 days
   const w = S.words[id] || { b: 0, d: 0 }; w.b = ok ? Math.min(5, w.b + 1) : 0; w.d = dayNo() + (ok ? 2 ** (w.b - 1) : 1); S.words[id] = w;
 }
-const nextLesson = () => { for (let u = 0; u < C.length; u++) for (let l = 0; l < 4; l++) if (!S.done[u + '.' + l]) return [u, l]; return [C.length - 1, 3]; };
+const nextLesson = () => { for (let u = 0; u < C.length; u++) for (let l = 0; l < 5; l++) if (!S.done[u + '.' + l]) return [u, l]; return [C.length - 1, 4]; };
 const reached = () => Math.max(1, nextLesson()[0] + 1);
 
 /* ---------- voice ---------- */
@@ -182,6 +184,7 @@ const ex = {
   eng: w => ({ k: 'pick', id: w.id, h: 'pickEn', pic: w.pic, q: mine(w), after: w.en, right: w.en, opts: shuffle([w, ...three(C[+w.id.split('w')[0]].words, w, x => x.en)]).map(x => x.en) }),
   hear: w => ({ k: 'pick', id: w.id, h: 'hear', hear: w.en, big: 1, right: mine(w), info: w.en, opts: shuffle([w, ...three(C[+w.id.split('w')[0]].words, w, mine)]).map(mine) }),
   type: w => ({ k: 'type', id: w.id, w }),
+  write: s => ({ k: 'type', w: s, long: 1 }),
   match: ws => ({ k: 'match', ws }),
   build: s => { const r = s.en.replace(/[.?!]$/, '').split(' '); return { k: 'build', s, right: r, tiles: shuffle([...r, s.bad[0]]) }; },
   gap: s => ({ k: 'pick', h: 'fill', q: s.raw, gap: 1, sub: mine(s), after: s.en, right: s.gap, opts: shuffle([s.gap, ...s.bad]) }),
@@ -193,9 +196,10 @@ function lessonSteps(ui, l) {
   const u = C[ui], w = u.words, s = u.lines, q = u.qa;
   if (l < 2) { const a = w.slice(l * 4, l * 4 + 4), b = s.slice(l * 2, l * 2 + 2);
     return [ex.intro(a[0]), ex.intro(a[1]), ex.mean(a[0]), ex.hear(a[1]), ex.intro(a[2]), ex.intro(a[3]), ex.eng(a[2]), ex.mean(a[3]), ex.match(a), ex.gap(b[0]), ex.build(b[0]), ex.build(b[1]), ex.speak(b[1])]; }
-  if (l === 2) return [ex.tip(u), ex.gap(s[4]), ex.build(s[4]), ex.qa(q[0]), ex.gap(s[5]), ex.build(s[5]), ex.qa(q[1]), ex.speak(s[4]), ex.qa(q[2]), ex.speak(s[5])];
+  if (l === 2) return [ex.tip(u), ex.gap(s[4]), ex.build(s[4]), ex.qa(q[0]), ex.gap(s[5]), ex.build(s[5]), ex.qa(q[1]), ex.speak(s[4]), ex.qa(q[2]), ex.write(s[4]), ex.speak(s[5])];
+  if (l === 4) return [...shuffle(w).slice(0, 3).map(ex.type), ...shuffle(s).map(ex.write)];
   const ws = shuffle(w), ss = shuffle(s);
-  return shuffle([ex.eng(ws[0]), ex.hear(ws[1]), ex.type(ws[2]), ex.type(ws[3]), ex.gap(ss[0]), ex.gap(ss[1]), ex.build(ss[2]), ex.build(ss[3]), ex.build(ss[4]), ex.qa(shuffle(q)[0])]);
+  return shuffle([ex.eng(ws[0]), ex.hear(ws[1]), ex.type(ws[2]), ex.type(ws[3]), ex.gap(ss[0]), ex.gap(ss[1]), ex.build(ss[2]), ex.write(ss[3]), ex.write(ss[4]), ex.qa(shuffle(q)[0])]);
 }
 function reviewWords() {
   const now = dayNo(), all = Object.keys(S.words).filter(i => wordById[i]).sort((a, b) => S.words[a].d - S.words[b].d || S.words[a].b - S.words[b].b).map(i => wordById[i]);
@@ -221,7 +225,7 @@ function step() {
     const q = e.gap ? esc(e.q).replace(/\*(.+?)\*/, '<span class="gap" id="gap">&nbsp;</span>') : esc(e.q || '');
     body = `<div class="card">${e.pic ? `<div class="pic">${e.pic}</div>` : ''}${e.big ? ear(e.hear, 1) : `<div class="big">${q}</div>`}${e.sub ? `<p class="${e.h === 'pickMean' ? 'say' : 'soft'}">${esc(e.sub)}</p>` : ''}${e.hear && !e.big ? ear(e.hear) : ''}</div>
     <div class="opts ${e.opts.every(o => o.length < 15) ? 'two' : ''}">${e.opts.map((o, i) => `<button class="opt" data-do="pick" data-v="${i}">${esc(o)}</button>`).join('')}</div>`; if (e.hear) say(e.hear); }
-  if (e.k === 'type') { h = t('write'); body = `<div class="card"><div class="pic">${e.w.pic}</div><div class="big">${esc(mine(e.w))}</div></div><input class="field" id="answer" lang="en" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${t('write')}" placeholder="${t('writeHere')}">`; }
+  if (e.k === 'type') { h = t('write'); body = `<div class="card">${e.w.pic ? `<div class="pic">${e.w.pic}</div>` : ''}<div class="big">${esc(mine(e.w))}</div>${e.long ? `<button class="ear" id="hint" data-do="hint">💡 ${t('hint')}</button>` : ''}</div><input class="field" id="answer" lang="en" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${t('write')}" placeholder="${t('writeHere')}">`; }
   if (e.k === 'build') { h = t('build'); run.state = []; body = `<p class="big" style="font-size:25px;margin-bottom:14px">${esc(mine(e.s))}</p><div class="slots" id="slots"></div><div class="tiles" id="tiles"></div>`; }
   if (e.k === 'match') { h = t('match'); foot = ''; run.state = { left: null, n: 0, bad: 0 };
     const a = shuffle(e.ws), b = shuffle(e.ws); body = `<div class="opts two">${a.map((w, i) => `<button class="opt" data-do="match" data-v="${w.id}" data-side="en">${esc(w.en)}</button><button class="opt" data-do="match" data-v="${b[i].id}" data-side="my">${esc(mine(b[i]))}</button>`).join('')}</div>`; }
@@ -237,14 +241,14 @@ function tiles() {
   document.getElementById('tiles').innerHTML = e.tiles.map((w, i) => `<button class="opt ${st.includes(i) ? 'used' : ''}" data-do="tile" data-v="${i}">${esc(w)}</button>`).join('');
   go.disabled = !st.length;
 }
-function verdict(ok, answer) {
+function verdict(ok, answer, title, why) {
   const e = run.steps[run.i], first = !run.missed.has(e);
   if (first) { run.asked++; if (ok) run.right++; }
   const id = e.id; if (id && first) remember(id, ok);
   if (!ok) { run.missed.add(e); run.steps.push(e); }
   save();
   foot.className = 'foot ' + (ok ? 'ok' : 'no'); foot.hidden = false;
-  foot.innerHTML = `<div class="wrap" role="status"><h3>${ok ? t('good') : t('bad')}</h3>${answer ? `<p>${esc(answer)}</p>` : ''}<button class="btn" data-do="next">${t('cont')}</button></div>`;
+  foot.innerHTML = `<div class="wrap" role="status"><h3>${title || (ok ? t('good') : t('bad'))}</h3>${answer ? `<p>${esc(answer)}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}<button class="btn" data-do="next">${t('cont')}</button></div>`;
   foot.querySelector('button').focus({ preventScroll: true });
 }
 function check() {
@@ -256,8 +260,32 @@ function check() {
     if (e.after) say(e.after);
     verdict(ok, e.info ? e.info + ' = ' + e.right : ok ? (e.after !== e.right ? e.after : '') : e.after || e.right);
   }
-  if (e.k === 'type') { const v = plain(answer.value), ok = v === plain(e.w.en); answer.disabled = true; say(e.w.en); verdict(ok, e.w.en + ' = ' + mine(e.w)); }
+  if (e.k === 'type') {
+    const g = grade(answer.value, e.w.en), why = g ? null : correct(answer.value.trim()); answer.disabled = true; say(e.w.en);
+    verdict(g > 0, e.long || g === 1 ? e.w.en : e.w.en + ' = ' + mine(e.w), g === 1 ? t('nearly') : g ? '' : t('one'), why && why.why);
+  }
   if (e.k === 'build') { const ok = plain(run.state.map(i => e.tiles[i]).join(' ')) === plain(e.right.join(' ')); app.querySelectorAll('.opt').forEach(b => b.disabled = true); say(e.s.en); verdict(ok, e.s.en); }
+}
+// A written answer: 2 right, 1 right but for a small slip, 0 wrong.
+const SHORT = [[/\bcan't\b|\bcannot\b/g, 'can not'], [/\bwon't\b/g, 'will not'], [/n't\b/g, ' not'], [/\bdont\b/g, 'do not'], [/\bdidnt\b/g, 'did not'], [/\bdoesnt\b/g, 'does not'], [/\bim\b/g, 'i am'], [/'m\b/g, ' am'], [/'re\b/g, ' are'], [/'ll\b/g, ' will'], [/'ve\b/g, ' have'], [/'d\b/g, ' would'],
+  [/\b(it|he|she|what|where|who|how|that|name)'s\b/g, '$1 is'], [/\blet's\b/g, 'let us'], [/\bo ?clock\b/g, "o'clock"], [/\beveryday\b/g, 'every day'], [/\bok\b/g, 'okay'], [/\bplease\b/g, ''], [/\bshe\b/g, 'he'], [/\bher\b/g, 'his']];
+const NUMS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+function simple(s0) { let s = plain(s0); for (const [a, b] of SHORT) s = s.replace(a, b); return s.replace(/\b(\d|10)\b/g, n => NUMS[n]).replace(/\s+/g, ' ').trim() || plain(s0); }
+function slip(a, b) {   // one letter missing, extra, wrong or two swapped, in a longer word, but not a different ending
+  a = a.replace(/(.)\1/g, '$1'); b = b.replace(/(.)\1/g, '$1');   // tommorow, tomorow
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 4 || a.replace(/(s|es|d|ed)$/, '') === b.replace(/(s|es|d|ed)$/, '')) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+const KNOWN = new Set(plain([...C.flatMap(u => [...u.words, ...u.lines, ...u.qa].map(x => x.en + ' ' + (x.bad || x.wrong || []).join(' '))), ...Object.values(ALSO).flat()].join(' ')).split(' '));
+function grade(text, en) {
+  const v = simple(text), all = [en, ...(ALSO[en] || [])].map(simple), bare = s => s.split(' ').filter(w => !/^(a|an|the)$/.test(w));
+  if (!v || /\b(father|mother)\b/.test(v) && /\bshe\b/i.test(text) !== /\bshe\b|mother/i.test(en) && /\b(she|he)\b/i.test(text)) return 0;
+  if (all.includes(v)) return 2;
+  const arts = s => (s.match(/\b(a|an|the)\b/g) || []).length;
+  return all.some(x => { const a = bare(v), b = bare(x); return a.length === b.length && Math.abs(arts(v) - arts(x)) < 2 && a.every((w, i) => w === b[i] || !KNOWN.has(w) && slip(w, b[i])); }) ? 1 : 0;
 }
 function matchTap(b) {
   const st = run.state, e = run.steps[run.i];
@@ -366,6 +394,7 @@ const startTask = {
   words: () => begin(reviewWords(), null, 'words'),
   qa: () => begin(shuffle(C.slice(0, Math.max(2, reached())).flatMap(u => u.qa)).slice(0, 5).map(ex.qa), null, 'qa'),
   talk: () => { tab = 'robot'; show(); },
+  writing: () => begin(shuffle(C.slice(0, reached()).flatMap(u => [...u.lines, ...u.qa])).slice(0, 5).map(ex.write), null, 'writing'),
   speak: () => begin(shuffle(C.slice(0, reached()).flatMap(u => u.lines)).slice(0, 3).map(ex.speak), null, 'speak')
 };
 const DO = {
@@ -376,6 +405,7 @@ const DO = {
   next: () => { run.over = false; run.i++; step(); },
   said: () => { run.over = false; run.i++; step(); },
   pick: (v, b) => { if (run.over) return; run.picked = +v; app.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', x === b)); const g = document.getElementById('gap'); if (g) g.textContent = b.textContent; go.disabled = false; },
+  hint: (v, b) => { const p = document.createElement('p'); p.className = 'say'; p.textContent = shuffle(plain(run.steps[run.i].w.en).split(' ')).join(' · '); b.replaceWith(p); document.getElementById('answer').focus(); },
   tile: v => { if (run.over || run.state.includes(+v)) return; run.state.push(+v); tiles(); }, untile: v => { if (run.over) return; run.state.splice(+v, 1); tiles(); },
   match: (v, b) => matchTap(b), idea: v => reply(v), talkmic: (v, b) => talkMic(b),
   talkdone: () => { if (!talk.def) return leave(); const pts = 15 + finishTask('talk'); S.done['t.' + talk.def.id] = 1; S.xp += pts; save(); talk = null; party(pts, ''); },
