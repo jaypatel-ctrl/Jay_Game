@@ -3,7 +3,7 @@ import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; impo
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
 import hp from '../half_pos.bin'; import hn from '../half_nor.bin'; import hc from '../half_col.bin'; import hi from '../half_idx.bin';
-import { Sound } from './sound.js'; import { STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js'; import * as online from './online.js';
+import { Sound } from './sound.js'; import { reach, STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js'; import * as online from './online.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -63,8 +63,8 @@ const NEAR = 12, OTHERS = 24, KIND = new Float32Array(24), others = [], flock = 
   flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = false; flock.renderOrder = 2; scene.add(flock); }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Z = V(0, 0, 1), S = V(1, 1, 1), tmp = V(0, 0, 0), EYE = V(0, 0, 0);
 const seen = p => { const d = p.distanceTo(cam.position); return [Math.atan2(p.x - cam.position.x, cam.position.z - p.z) / DEG, Math.asin((p.y - cam.position.y) / d) / DEG, d]; }; // where you see a point, also one close to your hand, and how many metres away it is
-// A dor that your kite has not reached yet is pale, and becomes clear while you let out.
-const clear = (dor, line) => { const L = state.k.L, a = Math.min(...line.map(p => p[2])), b = Math.max(a + 1, line[line.length - 1][2]), m = dor.m.material; m.transparent = true; m.opacity += ((!state.on ? 1 : .3 + .7 * clamp((L - a * .8) / (b - a * .8), 0, 1)) - m.opacity) * .1; };
+// The dor of a kite that is about as far out as yours is clear: that one can be caught. The others are pale.
+const clear = (dor, line) => { const K = line[line.length - 1][2], off = Math.abs(reach(state.k.L, K)) / K, m = dor.m.material; m.transparent = true; m.opacity += ((!state.on ? 1 : off ? Math.max(.25, .6 - off) : 1) - m.opacity) * .1; };
 const angles = p => [Math.atan2(p.x, -p.z) / DEG, Math.asin(p.y / p.length()) / DEG], extras = Array.from({ length: NEAR }, (_, i) => ({ a: [0, -9], k: [0, -8], L: 100, kite: KIND[i], out: 0 }));
 function bend(pts, at, t) { // two dor that are caught in each other: this one is drawn through the point where they touch, trembling
   const n = dirOf(at.az, at.el), last = pts.length - 1; let best = 1e9, b = 1; pts.forEach((q, j) => { const g = q.angleTo(n); if (j && j < last && g < best) { best = g; b = j; } }); const push = n.clone().multiplyScalar(pts[b].length()).sub(pts[b]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(pts[b].length() * .0016));
@@ -197,7 +197,7 @@ function pointNose() { // while the kite circles, a small arrow beside it shows 
 }
 function showGap() { // two dor cross in the picture but one is far behind the other: say how far, right there
   const g = $('gap'), c = match?.miss, on = state.on && !state.wait && state.k.up >= 1 && c && match.t - c.t < .45 && !match.fightOf(match.me) && !match.rub; g.hidden = !on; if (!on) return; const q = onScreen(dirOf(c.at.az, c.at.el).multiplyScalar(60)), far = gu(Math.max(5, Math.round(Math.abs(c.m) / 5) * 5));
-  const text = c.m > 0 ? `હજુ ${far} મી દૂર · ઢીલ 👆` : `${far} મી આગળ · ખેંચો 👇`; if (g.textContent !== text && match.t - (showGap.t ?? -9) > .25 || showGap.t > match.t) { g.textContent = text; showGap.t = match.t; } g.style.transform = `translate(${clamp(q.x + 12, 8, W - 170)}px,${clamp(q.y - 10, 60, H - 120)}px)`;
+  const text = c.m > 0 ? `એ ${far} મી દૂર છે · ઢીલ 👆` : `એ ${far} મી નજીક છે · ખેંચો 👇`; if (g.textContent !== text && match.t - (showGap.t ?? -9) > .25 || showGap.t > match.t) { g.textContent = text; showGap.t = match.t; } g.style.transform = `translate(${clamp(q.x + 12, 8, W - 170)}px,${clamp(q.y - 10, 60, H - 120)}px)`;
 }
 function tryCatch(x, y) { // a tap on a falling kite
   let best = null, gap = Math.max(52, H * .15); match.falling.forEach(f => { if (f.owner === match.me) return; const q = onScreen(dirOf(f.az, f.el).multiplyScalar(f.L)), d = Math.hypot(q.x - x, q.y - y); if (q.ok && d < gap) { gap = d; best = f; } }); return !!best && match.grab(match.me, best);
@@ -240,7 +240,7 @@ addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 // ---- three short lessons, only until you have done them once ----
 const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['aim', '🔄 ઢીલમાં પતંગ ગોળ ફરે. મોઢું જે બાજુ હોય ત્યારે ખેંચો = <b>પતંગ ત્યાં જાય</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught25; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught25 = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
 function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
-function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('<b>ઢીલ</b> આપીને બીજાના પતંગ સુધી પહોંચો, પછી દોરી અડાડો = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
+function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('બીજાના પતંગ <b>જેટલા જ દૂર</b> જાઓ, પછી દોરી અડાડો = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
 function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
 
 // ---- what happened in the round ----
@@ -266,7 +266,7 @@ function advice(k) {
   return good ? [up ? 'ઝડપી ખેંચ! ચાલુ રાખો' : windy(k) > .6 ? 'પવન સાથે ઢીલ! ચાલુ રાખો' : 'લાંબી ઢીલ! ચાલુ રાખો', 1] : [where + (up ? 'ઝડપથી ખેંચો ⬇' : 'ઝડપથી ઢીલ આપો ⬆'), k.act === 'still' ? -1 : 0];
 }
 function board() {
-  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); d.style.opacity = p.away ? .5 : ''; if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.textContent = gu(p.score).replace('-', '−'); }); while (box.children.length > match.players.length) box.lastChild.remove();
+  const box = $('live'); match.rank().forEach((p, i) => { const d = box.children[i] || box.appendChild(document.createElement('div')); d.style.opacity = p.away ? .5 : ''; if (!d.firstChild) d.append(document.createElement('span'), document.createElement('b')); d.className = p.i === 0 ? 'me' : ''; d.firstChild.textContent = p.name; d.lastChild.innerHTML = `<i>✂️${gu(p.cuts)}</i> ${gu(p.score).replace('-', '−')}`; }); while (box.children.length > match.players.length) box.lastChild.remove();
 }
 function showHud() {
   const k = state.k, s = Math.ceil(match.left), f = match.fightOf(match.me), wait = state.wait > 0; $('far').textContent = wait ? '' : gu(Math.round(k.L)) + ' મી'; $('wind').textContent = (k.windX > 0 ? '→' : '←') + (k.wind > STRONG ? ' જોરદાર પવન' : k.wind < WEAK ? ' ધીમો પવન' : ''); if (k.wind < WEAK - .05 && !lullTold && !wait && lesson > 2) { lullTold = true; if (++lullTips < 4) tip('પવન ધીમો છે: નાના <b>ઠુમકા</b> મારો, પતંગ ઉપર રહેશે', 5); } else if (k.wind > WEAK + .1) lullTold = false; $('wind').classList.toggle('strong', k.wind > STRONG); $('reel').hidden = wait || k.up < 1; $('reel').classList.toggle('on', winding); $('clock').textContent = gu(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('clock').classList.toggle('late', s <= 10); if (s <= 10 && s !== showHud.s) sound.tick(); showHud.s = s;
