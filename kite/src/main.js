@@ -62,7 +62,9 @@ const NEAR = 12, OTHERS = 24, KIND = new Float32Array(24), others = [], flock = 
 { const kind = KIND; for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 260 + far * 320, az = (Math.random() * 170 - 85) * DEG; const near = i < NEAR, side = i % 2 ? 1 : -1; others.push(near ? (() => { const d = 60 + (i * 37 % 100) * 1.5, az = (-70 + i * 140 / (NEAR - 1)) * DEG; return { a: V(Math.sin(az) * d, -6, -Math.cos(az) * d), h: d * (.2 + (i * 5 % 7) * .035), s: 1.1 + d * .006, dx: side * d * (.55 + (i * 3 % 5) * .13), ph: i * 5.3, v: .25 + (i % 4) * .06, p: V(0, 0, 0) }; })() : { a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
   flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = false; flock.renderOrder = 2; scene.add(flock); }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Z = V(0, 0, 1), S = V(1, 1, 1), tmp = V(0, 0, 0), EYE = V(0, 0, 0);
-const seen = p => [Math.atan2(p.x - cam.position.x, cam.position.z - p.z) / DEG, Math.asin((p.y - cam.position.y) / p.distanceTo(cam.position)) / DEG]; // where you see a point, also one close to your hand
+const seen = p => { const d = p.distanceTo(cam.position); return [Math.atan2(p.x - cam.position.x, cam.position.z - p.z) / DEG, Math.asin((p.y - cam.position.y) / d) / DEG, d]; }; // where you see a point, also one close to your hand, and how many metres away it is
+// A dor that your kite has not reached yet is pale, and becomes clear while you let out.
+const clear = (dor, line) => { const L = state.k.L, a = Math.min(...line.map(p => p[2])), b = Math.max(a + 1, line[line.length - 1][2]), m = dor.m.material; m.transparent = true; m.opacity += ((!state.on ? 1 : .3 + .7 * clamp((L - a * .8) / (b - a * .8), 0, 1)) - m.opacity) * .1; };
 const angles = p => [Math.atan2(p.x, -p.z) / DEG, Math.asin(p.y / p.length()) / DEG], extras = Array.from({ length: NEAR }, (_, i) => ({ a: [0, -9], k: [0, -8], L: 100, kite: KIND[i], out: 0 }));
 function bend(pts, at, t) { // two dor that are caught in each other: this one is drawn through the point where they touch, trembling
   const n = dirOf(at.az, at.el), last = pts.length - 1; let best = 1e9, b = 1; pts.forEach((q, j) => { const g = q.angleTo(n); if (j && j < last && g < best) { best = g; b = j; } }); const push = n.clone().multiplyScalar(pts[b].length()).sub(pts[b]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(pts[b].length() * .0016));
@@ -74,7 +76,7 @@ function moveOthers(t) {
     M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0; S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
     if (x) { // the same dor for the eye and for the rules
       const P = k.dor.pts, c = state.on && match?.rubs.find(q => q.x === x); k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - k.h * 1.24 * u * (1 - u), mix(k.a.z, k.p.z, u)); }
-      x.line = P.map(seen); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); if (c) bend(P, c.at, t); if (!gone) k.dor.draw(cam.position, () => .0006);
+      x.line = P.map(seen); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); clear(k.dor, x.line); if (c) bend(P, c.at, t); if (!gone) k.dor.draw(cam.position, () => .0006);
     }
   }); flock.instanceMatrix.needsUpdate = true;
 }
@@ -100,7 +102,7 @@ const work = { s: 0, seen: 0, rate: 0, busy: 0, flat: 0 }, GRIP = V(0, -.2, -.45
 
 // ---- the round ----
 // Rivals stand on the five open roofs. Before a round, `state` is only a kite that is not drawn.
-const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, p: V(r.x, r.h - 17.3, -r.y) }; });
+const HOMES = ROOFS.roofs.map(r => { const d = Math.hypot(r.x, r.y); return { az: Math.atan2(r.x, r.y) / DEG, el: Math.atan2(r.h - 17.3, d) / DEG, d, p: V(r.x, r.h - 17.3, -r.y) }; });
 let match = null, state = { on: false, k: newKite(0), input: newInput() };
 const dirOf = (az, el) => V(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
 let roll = 0, edgeAz = 58, yaw = 0, pitch = .12, spin = 0; const lean = V(0, 0, 0); const A3 = V(0, 0, 0); let W = 1, H = 1, turned = 0;
@@ -171,7 +173,7 @@ function placeRivals(t) {
   rivals.forEach((r, i) => {
     const p = match?.players.find(q => q.i === i + 1), on = !!p && state.on && !p.wait && !p.away; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && (net.phase !== 'menu' && !p.name.startsWith('🤖') || match.fights.some(q => q.a === match.me && q.b === p)); /* friends in a room always carry their name */ if (!on) return; const k = p.k; setKite(r.kite, { L: k.L, az: k.az, el: k.el, ten: k.ten, va: k.va, nose: Math.sin(k.nose) * 1.1 }, t); /* also a friend's circling kite is shown upright */ W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fights.find(q => q.a === match.me && q.b === p) || match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
     for (let j = 0; j <= r.dor.n; j++) { const u = j / r.dor.n, q = r.dor.pts[j].lerpVectors(a, W0, u); q.y -= sag * 4 * u * (1 - u) * (f ? .3 : 1); }
-    p.line = r.dor.pts.map(seen); if (f && f.a === match.me) bend(r.dor.pts, f.at, t); // the rules look at the same dor as you do
+    p.line = r.dor.pts.map(seen); clear(r.dor, p.line); if (f && f.a === match.me) bend(r.dor.pts, f.at, t); // the rules look at the same dor as you do
     r.dor.draw(cam.position, () => .0006); r.tag.position.copy(r.kite.position).addScaledVector(cam.getWorldDirection(W0).set(0, -1, 0), kiteSize(k.L) * 1.5 + k.L * .03);
   });
 }
@@ -192,6 +194,10 @@ function placeDrops(dt, t) {
 function pointNose() { // while the kite circles, a small arrow beside it shows where its nose points: far away the kite itself is too small to tell
   const k = state.k, on = state.on && !state.wait && k.up >= 1 && k.nosed, a = $('nose'); a.hidden = !on; if (!on) return; const q = onScreen(mine.position), far = Math.max(26, Math.atan(kiteSize(k.L) / k.L) / (cam.fov * DEG) * H * 1.5);
   a.style.transform = `translate(${q.x}px,${q.y}px) rotate(${k.nose}rad) translateY(${-far}px)`; a.classList.toggle('go', k.held > 0);
+}
+function showGap() { // two dor cross in the picture but one is far behind the other: say how far, right there
+  const g = $('gap'), c = match?.miss, on = state.on && !state.wait && state.k.up >= 1 && c && match.t - c.t < .45 && !match.fightOf(match.me) && !match.rub; g.hidden = !on; if (!on) return; const q = onScreen(dirOf(c.at.az, c.at.el).multiplyScalar(60)), far = gu(Math.max(5, Math.round(Math.abs(c.m) / 5) * 5));
+  const text = c.m > 0 ? `હજુ ${far} મી દૂર · ઢીલ 👆` : `${far} મી આગળ · ખેંચો 👇`; if (g.textContent !== text && match.t - (showGap.t ?? -9) > .25 || showGap.t > match.t) { g.textContent = text; showGap.t = match.t; } g.style.transform = `translate(${clamp(q.x + 12, 8, W - 170)}px,${clamp(q.y - 10, 60, H - 120)}px)`;
 }
 function tryCatch(x, y) { // a tap on a falling kite
   let best = null, gap = Math.max(52, H * .15); match.falling.forEach(f => { if (f.owner === match.me) return; const q = onScreen(dirOf(f.az, f.el).multiplyScalar(f.L)), d = Math.hypot(q.x - x, q.y - y); if (q.ok && d < gap) { gap = d; best = f; } }); return !!best && match.grab(match.me, best);
@@ -234,7 +240,7 @@ addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 // ---- three short lessons, only until you have done them once ----
 const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['aim', '🔄 ઢીલમાં પતંગ ગોળ ફરે. મોઢું જે બાજુ હોય ત્યારે ખેંચો = <b>પતંગ ત્યાં જાય</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught25; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught25 = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
 function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
-function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('તમારી દોરી બીજાની દોરી પર લઈ જાઓ = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
+function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('<b>ઢીલ</b> આપીને બીજાના પતંગ સુધી પહોંચો, પછી દોરી અડાડો = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
 function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
 
 // ---- what happened in the round ----
@@ -353,7 +359,7 @@ function step(dt, t) {
     if ((tipT -= dt) <= 0) $('tip').hidden = true; for (const e of match.events.splice(0)) { online.relay(e); happen(e); } if (state.on) online.frame(dt);
     const away = net.lost; $('lost').hidden = !away; if (away) $('lost').textContent = net.away ? 'ફરી જોડાય છે…' : (net.names[0] || 'મિત્ર') + ' ના ફોનની રાહ જોવાય છે…';
   }
-  place(dt, t); pointNose(); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
+  place(dt, t); pointNose(); showGap(); placeRivals(t); placeDrops(dt, t); moveOthers(t); nightLife(dt, t); if (state.on && (hudT -= dt) < 0) { hudT = .1; showHud(); }
 }
 function draw() { renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(hands, handCam); }
 function loopFrame(now) {
