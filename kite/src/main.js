@@ -86,8 +86,8 @@ function pullKnot(dt, t) {
 }
 function moveOthers(t) {
   others.forEach((k, i) => {
-    const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.k.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3);
-    M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0; S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
+    const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.k.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3); if (extras[i] && (extras[i].dx || extras[i].dy)) { const x = extras[i], [az, el] = angles(k.p); k.p.copy(dirOf(az + x.dx, clamp(el + x.dy, 3, 50)).multiplyScalar(k.p.length())); } /* dragged along by your dor */
+    M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0;  S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
     if (x) { // the same dor for the eye and for the rules
       const P = k.dor.pts, c = state.on && match?.rubs.find(q => q.x === x); k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - k.h * 1.24 * u * (1 - u), mix(k.a.z, k.p.z, u)); }
       x.line = P.map(seen); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); clear(k.dor, x.line); if (c && tie.on && tie.rib === k.dor) bend(P, tie.foe, t); if (!gone) k.dor.draw(cam.position, () => c ? .0009 : .0006);

@@ -10,6 +10,7 @@ export const newKite = (home, circles = false) => ({ circles, az: home, el: -4, 
 
 // How a kite answers the hand. power: push of a pull. glide: how soon it loses speed. weight: how much a long dor slows it. lag: seconds before a pull arrives. swing: how far it swings by itself.
 const RIVAL = { power: 1, glide: 1.35, weight: .28, lag: .05, swing: 1 }, HAND = { power: 1.7, glide: 1, weight: .12, lag: .03, swing: .8 };
+export const GIVE = 5;
 export const HOLD = 1; // seconds that two dor stay caught in each other after the kites have flown past
 export const REST = 1.6; // seconds without a pull before the kite slowly stands up again
 export const SPIN = 2.1, STRONG = .72, WEAK = .42; // SPIN: on a loose dor the player's kite turns this many radians per second, a round in three seconds, slow enough to choose the moment. STRONG: wind in which hard pulling tears a kite. WEAK: wind in which it sinks unless you give it small tugs, thumka
@@ -108,6 +109,7 @@ export class Match {
     const mine = this.dorOf(this.me), s = sideOf(mine, line), was = q.side; q.side = s ? s.side || was : 0; const at = crossings(mine, line) || (was && s && s.side && s.side !== was ? s : null); if (!at || held) return at; if (at.el < look(this.me.k.el) - SEEN) return null; // once caught they stay caught, also when the pulls draw your kite nearer
     const m = short(at, mine, line); if (!m) return at; if (!this.miss || this.miss.t < this.t || Math.abs(m) < Math.abs(this.miss.m)) this.miss = { t: this.t, m, at }; return null; // one passes far in front of the other: the screen tells how far
   }
+  touch(q, line, c, b) { const at = this.passes(q, line, !!c); if (at && c) this.place(c, line, at); return at || (c ? this.hold(c, line, b) : null); } // c: the pech, when the two are caught already
   near(p, at) { let best = 1e9, q = at; for (const [az, el] of this.dorOf(p)) { const d = Math.hypot(az - at.az, el - at.el); if (d < best) { best = d; q = { az, el }; } } return this.dorOf(p).length > 2 ? q : at; }
   dorOf(p) { return p.i === 0 && this.line || p.i && p.line || [this.start(p), [p.k.az, p.k.el, p.k.L]]; } // as a line of [az, el] points
   hand(p) { return p.ai ? this.start(p) : [p.k.az, look(p.k.el) - 21]; } // where a person sees the lower end of their own dor
@@ -119,11 +121,11 @@ export class Match {
     for (const p of this.players) {
       if (p.remote) { if (!this.guest && p.wait > 0) p.wait = Math.max(0, p.wait - dt); if (!p.wait) this.follow(p, dt, t); continue; }
       if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { p.wait = 0; p.k = newKite(p.home, !p.ai); this.events.push({ type: 'new', p }); } }
-      else { if (p.ai) this.think(p, dt); fly(p.k, p.input, p.home, dt, t, !!this.fightOf(p) || p === this.me && this.rubs.length > 0); }
+      else { if (p.ai) this.think(p, dt); fly(p.k, p.input, p.home, dt, t, p !== this.me && !!this.fightOf(p)); /* your own kite answers in a pech just as it does outside one */ }
       p.input.pull = 0; p.input.tap = 0; if (p.wait > 0) p.input.slack = p.ai ? 0 : p.input.slack;
     }
-    for (const q of this.players) if (q.i) { const at = q.wait || q.away || q.k.up < 1 || this.me.wait || this.me.k.up < 1 ? (q.side = 0, null) : this.passes(q, this.dorOf(q), this.fights.some(f => f.a === this.me && f.b === q)); if (at) { q.met = t; q.metAt = at; } }
-    if (this.guest) this.mirror(); else this.pech(dt); this.others(dt); this.hook(dt); this.care(this.me, dt); this.fall(dt); if (this.left <= 0) { this.left = 0; if (this.guest) return; this.over = true; this.events.push({ type: 'end', rank: this.rank() }); }
+    for (const q of this.players) if (q.i) { const at = q.wait || q.away || q.k.up < 1 || this.me.wait || this.me.k.up < 1 ? (q.side = 0, null) : this.touch(q, this.dorOf(q), this.fights.find(f => f.a === this.me && f.b === q), q); if (at) { q.met = t; q.metAt = at; } }
+    if (this.guest) this.mirror(); else this.pech(dt); this.others(dt); this.drag(dt); this.care(this.me, dt); this.fall(dt); if (this.left <= 0) { this.left = 0; if (this.guest) return; this.over = true; this.events.push({ type: 'end', rank: this.rank() }); }
   }
   // ---- rooms ----
   // Every phone flies its own kite, so a pull has no delay. to: the last news of a kite that another phone flies; here it glides there.
@@ -154,14 +156,17 @@ export class Match {
     }
     this.fights = this.fights.filter(f => !f.a.wait && !f.b.wait && !f.a.away && !f.b.away);
   }
-  // Two dor that are caught hold on to each other: when a pull or the wind carries your kite out of the X, it is drawn back until the two dor cross again.
-  hook(dt) {
-    const me = this.me, k = me.k, f = this.fightOf(me), c = f || this.rubs[0]; if (!c || me.wait) { this.held = null; return; } const b = f && (f.a === me ? f.b : f.a), x = c.x, theirs = b ? this.dorOf(b) : x.line || [x.a, x.k], mine = this.dorOf(me), now = f ? b.met === this.t : c.apart === 0;
-    if (this.held?.c !== c) this.held = { c, u: .6 }; const h = this.held;
-    if (now) { let best = 1e9; for (let i = 0; i <= 20; i++) { const [az, el] = point(theirs, i / 20), d = Math.hypot(az - c.at.az, el - c.at.el); if (d < best) { best = d; h.u = Math.min(.85, i / 20); } } if (b?.ai) { h.az = b.k.az; h.el = b.k.el; } }
-    const [az, el] = point(theirs, h.u), away = Math.min(k.el, 46) - el; // the place on their dor where the X belongs
-    if (away < 5) { k.el += Math.min(5 - away, 4) * 5 * dt; if (k.ve < 0) k.ve *= Math.exp(-8 * dt); }
-    if (!now) { let my = k.az; for (let i = 1; i <= mine.length - 1; i++) if ((mine[i - 1][1] - el) * (mine[i][1] - el) <= 0) my = mix(mine[i - 1][0], mine[i][0], (el - mine[i - 1][1]) / (mine[i][1] - mine[i - 1][1] || 1)); const go = clamp(az - my, -12, 12); k.az += (go + Math.sign(go) * .4) * (1 - Math.exp(-9 * dt)); k.va *= Math.exp(-8 * dt); if (b?.ai && h.az !== undefined) { const e = 1 - Math.exp(-4 * dt); b.k.az += (h.az - b.k.az) * e; b.k.el += (h.el - b.k.el) * e; } }
+  // Two dor that are caught stay caught while your kite flies on: it is never held back. Your dor takes the other one along, and beyond GIVE degrees the other kite is dragged after it.
+  // c: the pech. line: the other dor. Returns where the two touch now, or null when your kite has got away.
+  hold(c, line, b) {
+    const mine = this.dorOf(this.me), [x, y] = point(line, c.u ?? .6); let best = 1e9, at = null; for (let i = 0; i < mine.length - 1; i++) { const [p, q] = mine[i], [z, w] = mine[i + 1], v = clamp(((x - p) * (z - p) + (y - q) * (w - q)) / ((z - p) ** 2 + (w - q) ** 2 || 1), 0, 1), az = mix(p, z, v), el = mix(q, w, v), d = Math.hypot(az - x, el - y); if (d < best) { best = d; at = { az, el }; } }
+    c.gx = at.az - x; c.gy = at.el - y; c.gap = best; return best < (b && !b.ai ? 26 : 20) ? at : null;
+  }
+  place(c, line, at) { let best = 1e9; for (let i = 0; i <= 20; i++) { const [az, el] = point(line, i / 20), d = Math.hypot(az - at.az, el - at.el); if (d < best) { best = d; c.u = clamp(i / 20, .15, .85); } } c.gap = 0; }
+  drag(dt) {
+    const f = this.fightOf(this.me), b = f && (f.a === this.me ? f.b : f.a), pull = c => c.gap > GIVE ? (1 - GIVE / c.gap) * 4 * dt : 0;
+    if (b?.ai) { const e = pull(f); b.k.az = clamp(b.k.az + (f.gx || 0) * e, -SIDE, SIDE); b.k.el = clamp(b.k.el + (f.gy || 0) * e * .6, 4, 50); }
+    for (const x of this.extras) { const c = this.rubs.find(q => q.x === x), e = c ? pull(c) : 0, k = Math.exp(-dt * (c ? 0 : .7)); x.dx = clamp(((x.dx || 0) + (c?.gx || 0) * e) * k, -50, 50); x.dy = clamp(((x.dy || 0) + (c?.gy || 0) * e * .6) * k, -8, 20); }
   }
   // Outside a pech, pulling hard in strong wind strains the paper and the dor, and there is a warning before anything breaks. Winding the dor in brings the kite down to the terrace, and it goes up again with fresh dor.
   care(p, dt) {
@@ -177,7 +182,7 @@ export class Match {
     const p = this.me, k = p.k; for (const x of this.extras) if (x.out > 0 && (x.out -= dt) <= 0) { x.out = 0; x.hp = 1; }
     if (p.wait || p.input.wind || k.up < .25) { this.rubs = []; for (const x of this.extras) x.side = 0; } else {
       for (const x of this.extras) { // every dor that crosses yours is caught, and stays caught for a moment when you fly past quickly
-        if (x.out) { x.side = 0; continue; } let c = this.rubs.find(q => q.x === x); const at = this.passes(x, x.line || [x.a, x.k], !!c); if (at && !c && !this.taken(p)) { this.rubs.push(c = { x, at, t: 0, apart: 0, above: 0 }); this.events.push({ type: 'touch' }); } if (!c) continue;
+        if (x.out) { x.side = 0; continue; } let c = this.rubs.find(q => q.x === x); const at = this.touch(x, x.line || [x.a, x.k], c); if (at && !c && !this.taken(p)) { this.rubs.push(c = { x, at, t: 0, apart: 0, above: 0 }); this.events.push({ type: 'touch' }); } if (!c) continue;
         if (at) { c.at = at; c.apart = 0; } else { c.at = this.near(p, c.at); c.apart += dt; }
         c.above = isAbove(c.above, k.el - x.k[1]); const q = handOf(k, c.above > 0); if (c.apart < .3 && (c.t += dt) > TIGHT && q > .3) x.hp -= q * dt / 1.5; // only while the two dor form an X, and over a second of good pulling
         if (x.hp <= 0) { if (this.guest) { x.out = BACK; this.freeAt = this.t + PAUSE; this.events.push({ type: 'snip', x }); } else this.snip(p, x); }
