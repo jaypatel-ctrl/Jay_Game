@@ -1,7 +1,7 @@
 // Online rooms. Phones connect to the room maker's phone (the host) with PeerJS (WebRTC), the same way the snow and Kachuful games do.
 // Each phone flies its own kite, so a pull has no delay. The host judges the pech, flies the computer kites, and keeps time and points.
 import { Peer } from 'peerjs';
-import { MIN, MAX as FAR } from './rules.js';
+import { MIN, BACK, MAX as FAR } from './rules.js';
 const PREFIX = 'pol3d1-', SEATS = 6, SEND = 1 / 15, GONE = 90000, GIVE_UP = 90000; // raise the number in PREFIX when old and new copies can no longer play together. ms: player is removed, stop trying to join
 const HOME = [0, -17, 17, -31, 31, 8]; // degrees: where in the sky each player's kite likes to stand
 const lim = (v, a, b) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a, r2 = v => Math.round(v * 100) / 100, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, rows = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
@@ -108,7 +108,7 @@ function hear(m) {
   else if (m.t === 's') sky(m);
   else if (m.t === 'add') { const p = okPerson(m.p); if (p && p.id && p.id !== net.slot) { match.add(seat(p)); ui.add(); } }
   else if (m.t === 'cut') {
-    const w = match.byId(m.w), l = m.l === null ? null : match.byId(m.l), x = m.l === null ? match.extras[m.x] : null, f = okDrop(m.f); if (!w || !l && !x || !f) return; match.falling.push(f); if (x) { x.out = 12; x.hp = 1; }
+    const w = match.byId(m.w), l = m.l === null ? null : match.byId(m.l), x = m.l === null ? match.extras[m.x] : null, f = okDrop(m.f); if (!w || !l && !x || !f) return; match.falling.push(f); if (x) { x.out = BACK; x.hp = 1; }
     if (l) { match.gone(l, 5); if (int(m.life, 0, 1e9)) l.life = m.life; if (l === match.me) match.me.k.strain = 0; } ev({ type: 'cut', w, l, x, bonus: !!m.bonus, f });
   } else if (m.t === 'broke') { const f = okDrop(m.f); if (f && f.owner !== match.me) match.falling.push(f); }
   else if (m.t === 'grab') { const p = match.byId(m.p), f = match.falling.find(q => q.id === m.f); if (f) match.falling = match.falling.filter(q => q !== f); if (p) ev({ type: 'grab', p, f }); }
@@ -118,7 +118,8 @@ function sky(m) { // the host's news of the whole sky
   heard = performance.now();
   const t = lim(m.n, 0, 1e6); if (Math.abs(t - match.t) > .25) match.t = t; else match.t += (t - match.t) * .1; match.left = lim(m.left, 0, 3600);
   for (const r of rows(m.p, SEATS)) { if (!Array.isArray(r) || r.length !== 20 || !r.every(Number.isFinite)) continue; const p = match.byId(r[0]); if (!p) continue; [p.score, p.cuts, p.caught, p.lost] = r.slice(1, 5).map(v => Math.round(lim(v, -1e6, 1e6)));
-    if (p === match.me) { if (r[7] === p.life && !p.wait) p.k.str = lim(r[6], 0, 1); continue; } if (p.life !== r[7]) { p.life = r[7]; p.fresh = true; } p.wait = lim(r[5], 0, 9); p.k.str = lim(r[6], 0, 1); p.to = okState(r.slice(9)); if (!r[8]) p.still = 0; }
+    if (p === match.me) { if (r[7] === p.life) { p.odd = 0; if (!p.wait) p.k.str = lim(r[6], 0, 1); } else if (++p.odd > 40 && int(r[7], 0, 1e9)) { p.life = r[7]; p.odd = 0; } continue; } // when the two phones disagree for long about which kite this is, the host is right
+    if (p.life !== r[7]) { p.life = r[7]; p.fresh = true; } p.wait = lim(r[5], 0, 9); p.k.str = lim(r[6], 0, 1); p.to = okState(r.slice(9)); if (!r[8]) p.still = 0; }
   match.setFights(rows(m.f, 6).filter(f => Array.isArray(f) && f.length === 2));
 }
 const snapshot = t => ({ t, n: r2(match.t), left: r2(match.left), p: match.players.map(p => [p.id, p.score, p.cuts, p.caught, p.lost, r2(p.wait), r2(Math.max(0, p.k.str)), p.life, p.away ? 1 : 0, ...stateOf(p.k)]), f: match.fights.map(f => [f.a.id, f.b.id]) });

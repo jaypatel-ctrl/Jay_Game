@@ -57,23 +57,25 @@ v=${tiles ? '(uv+vec2(mod(kind,4.),1.-floor(kind/4.)))/vec2(4.,2.)' : 'uv'};vec3
   fragmentShader: 'uniform sampler2D map;uniform vec3 dim;varying vec2 v;varying float l,far;void main(){vec4 c=texture2D(map,v);if(c.a<.02)discard;vec2 q=v*vec2(620.,90.);float fb=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),cr=abs(sin(v.x*41.+sin(v.y*17.)*2.6))*abs(sin(v.y*33.+sin(v.x*23.)*2.2));c.rgb*=.94+.05*fb+.06*cr;float g=dot(c.rgb,vec3(.3,.5,.2));c.rgb=mix(vec3(g),c.rgb,.9);vec3 k=mix(c.rgb*l*mix(dim,vec3(1.),.8),vec3(.72,.76,.82)*dim*c.a,far);gl_FragColor=vec4(min(k,vec3(c.a)),c.a);}' });
 const sheet = new THREE.PlaneGeometry(2.4, 2.4, 10, 10), papers = PATTERNS.map(p => { const c = document.createElement('canvas'); c.width = c.height = 384; drawPattern(c.getContext('2d'), 384, p); return paper(tex(c), false); });
 const bigKite = order => { const m = new THREE.Mesh(sheet, papers[0]); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; }, mine = bigKite(8);
-// The nearest NEAR of them can be cut: their dor are drawn clearly. The rest are only far away in the sky.
-const NEAR = 10, OTHERS = 24, KIND = new Float32Array(24), SEG = 10, others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS), dors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4eee6, transparent: true, opacity: .3 }));
-{ const kind = KIND; for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 45 + far * 420, az = (Math.random() * 170 - 85) * DEG; const near = i < NEAR, side = i % 2 ? 1 : -1; others.push(near ? (() => { const d = 60 + (i * 37 % 100) * 1.5, az = (-70 + i * 140 / (NEAR - 1)) * DEG; return { a: V(Math.sin(az) * d, -6, -Math.cos(az) * d), h: d * (.2 + (i * 5 % 7) * .035), s: 1.1 + d * .006, dx: side * d * (.55 + (i * 3 % 5) * .13), ph: i * 5.3, v: .25 + (i % 4) * .06, p: V(0, 0, 0) }; })() : { a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
-  flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = dors.frustumCulled = false; flock.renderOrder = 2; dors.renderOrder = 1; dors.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(OTHERS * SEG * 6), 3)); scene.add(flock, dors); }
+// The nearest NEAR of them can be cut, and only their dor are drawn: every dor you see can be cut. The rest are specks far away.
+const NEAR = 12, OTHERS = 24, KIND = new Float32Array(24), others = [], flock = new THREE.InstancedMesh(sheet.clone(), paper(tex(cv), true), OTHERS);
+{ const kind = KIND; for (let i = 0; i < OTHERS; i++) { kind[i] = i * 3 % 8; const far = Math.pow(Math.random(), 1.3), d = 260 + far * 320, az = (Math.random() * 170 - 85) * DEG; const near = i < NEAR, side = i % 2 ? 1 : -1; others.push(near ? (() => { const d = 60 + (i * 37 % 100) * 1.5, az = (-70 + i * 140 / (NEAR - 1)) * DEG; return { a: V(Math.sin(az) * d, -6, -Math.cos(az) * d), h: d * (.2 + (i * 5 % 7) * .035), s: 1.1 + d * .006, dx: side * d * (.55 + (i * 3 % 5) * .13), ph: i * 5.3, v: .25 + (i % 4) * .06, p: V(0, 0, 0) }; })() : { a: V(Math.sin(az) * d, -5 - Math.random() * 4, -Math.cos(az) * d), h: d * (.22 + Math.random() * .5), s: .9 + d * .006, dx: (Math.random() - .2) * d * .35, ph: Math.random() * 60, v: .25 + Math.random() * .4, p: V(0, 0, 0) }); }
+  flock.geometry.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); flock.frustumCulled = false; flock.renderOrder = 2; scene.add(flock); }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Z = V(0, 0, 1), S = V(1, 1, 1), tmp = V(0, 0, 0), EYE = V(0, 0, 0);
 const angles = p => [Math.atan2(p.x, -p.z) / DEG, Math.asin(p.y / p.length()) / DEG], extras = Array.from({ length: NEAR }, (_, i) => ({ a: [0, -9], k: [0, -8], L: 100, kite: KIND[i], out: 0 }));
+function bend(pts, at, t) { // two dor that are caught in each other: this one is drawn through the point where they touch, trembling
+  const n = dirOf(at.az, at.el), last = pts.length - 1; let best = 1e9, b = 1; pts.forEach((q, j) => { const g = q.angleTo(n); if (j && j < last && g < best) { best = g; b = j; } }); const push = n.clone().multiplyScalar(pts[b].length()).sub(pts[b]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(pts[b].length() * .0016));
+  pts.forEach((q, j) => q.addScaledVector(push, j < b ? j / b : (last - j) / (last - b)));
+}
 function moveOthers(t) {
-  const L = dors.geometry.attributes.position.array; let n = 0;
   others.forEach((k, i) => {
     const w = Math.sin(t * k.v + k.ph), w2 = Math.sin(t * k.v * 1.7 + k.ph * 2), s = k.h * .16; k.p.set(k.a.x + k.dx + w * s + state.k.windX * k.h * .1, k.a.y + k.h + w2 * s * .6, k.a.z - k.h * .3);
     M4.lookAt(EYE, k.p, V(0, 1, 0)); Q.setFromRotationMatrix(M4); Q2.setFromAxisAngle(Z, Math.cos(t * k.v + k.ph) * -.5); Q.multiply(Q2); const x = extras[i], gone = x?.out > 0; S.setScalar(gone ? 0 : k.s); M4.compose(k.p, Q, S); flock.setMatrixAt(i, M4);
     if (x) { // the same dor for the eye and for the rules
-      const sag = k.h * .62 * (x === match?.rub?.x ? .55 : 1), P = k.dor.pts; k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - sag * 4 * u * (1 - u) * .5, mix(k.a.z, k.p.z, u)); if (x === match?.rub?.x) P[j].y += Math.sin(t * 70 + j) * .0025 * P[j].length() * Math.sin(u * Math.PI); }
-      if (!gone) k.dor.draw(cam.position, () => .0006); x.line = P.map(angles); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); n += SEG * 6; return;
+      const P = k.dor.pts, c = state.on && match?.rubs.find(q => q.x === x); k.dor.m.visible = !gone; for (let j = 0; j <= 18; j++) { const u = j / 18; P[j].set(mix(k.a.x, k.p.x, u), mix(k.a.y, k.p.y, u) - k.h * 1.24 * u * (1 - u), mix(k.a.z, k.p.z, u)); }
+      x.line = P.map(angles); x.a = x.line[0]; x.k = x.line[18]; x.L = k.p.length(); if (c) bend(P, c.at, t); if (!gone) k.dor.draw(cam.position, () => .0006);
     }
-    for (let j = 0; j < SEG; j++) for (const u of [j / SEG, (j + 1) / SEG]) { L[n++] = mix(k.a.x, k.p.x, u); L[n++] = mix(k.a.y, k.p.y, u) - k.h * .5 * u * (1 - u); L[n++] = mix(k.a.z, k.p.z, u); }
-  }); flock.instanceMatrix.needsUpdate = true; dors.geometry.attributes.position.needsUpdate = true;
+  }); flock.instanceMatrix.needsUpdate = true;
 }
 
 // ---- the dor: a ribbon that always faces you ----
@@ -163,20 +165,17 @@ function nameTag(text, col) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 72; const g = c.getContext('2d'); let f = 40; g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; f = Math.min(f, f * 350 / g.measureText(text).width); g.font = `700 ${f}px system-ui,'Noto Sans Gujarati',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#0b1622'; g.strokeText(text, 192, 38); g.fillStyle = col; g.fillText(text, 192, 38);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true })); s.scale.set(.25, .0469, 1); s.renderOrder = 9; scene.add(s); return s;
 }
-const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null })), touchPoint = V(0, 0, 0);
+const rivals = HOMES.map((h, i) => ({ kite: bigKite(6), dor: new Ribbon(26, DOR_COL[i + 1], scene, 5), tag: null }));
 function placeRivals(t) {
   rivals.forEach((r, i) => {
-    const p = match?.players.find(q => q.i === i + 1), on = !!p && state.on && !p.wait && !p.away; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && (net.phase !== 'menu' && !p.name.startsWith('🤖') || !!match.fightOf(match.me) && match.fightOf(p) === match.fightOf(match.me)); /* friends in a room always carry their name */ if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
+    const p = match?.players.find(q => q.i === i + 1), on = !!p && state.on && !p.wait && !p.away; r.kite.visible = r.dor.m.visible = on; if (r.tag) r.tag.visible = on && (net.phase !== 'menu' && !p.name.startsWith('🤖') || match.fights.some(q => q.a === match.me && q.b === p)); /* friends in a room always carry their name */ if (!on) return; const k = p.k; setKite(r.kite, k, t); W0.set(0, .1, .02); r.kite.localToWorld(W0); const a = HOMES[i].p, f = match.fights.find(q => q.a === match.me && q.b === p) || match.fightOf(p), sag = a.distanceTo(W0) * (.01 + .08 * Math.pow(1 - k.ten, 1.6));
     for (let j = 0; j <= r.dor.n; j++) { const u = j / r.dor.n, q = r.dor.pts[j].lerpVectors(a, W0, u); q.y -= sag * 4 * u * (1 - u) * (f ? .3 : 1); }
-    if (f && f.a === match.me) { // in a pech with you the two dor really touch: both are drawn through one point
-      const n = dirOf(f.at.az, f.at.el); let best = 1e9, bi = 1; r.dor.pts.forEach((q, j) => { const g = q.angleTo(n); if (g < best) { best = g; bi = j; } }); touchPoint.copy(n).multiplyScalar(r.dor.pts[bi].length()); const push = touchPoint.clone().sub(r.dor.pts[bi]).add(V(Math.sin(t * 40), Math.cos(t * 47), 0).multiplyScalar(touchPoint.length() * .0016));
-      r.dor.pts.forEach((q, j) => { const w = j < bi ? j / bi : j > bi ? (r.dor.n - j) / (r.dor.n - bi) : 1; q.addScaledVector(push, w); });
-    }
+    p.line = r.dor.pts.map(angles); if (f && f.a === match.me) bend(r.dor.pts, f.at, t); // the rules look at the same dor as you do
     r.dor.draw(cam.position, () => .0006); r.tag.position.copy(r.kite.position).addScaledVector(cam.getWorldDirection(W0).set(0, -1, 0), kiteSize(k.L) * 1.5 + k.L * .03);
   });
 }
 // cut kites, floating down
-const drops = Array.from({ length: 9 }, () => ({ kite: bigKite(6), dor: new Ribbon(40, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
+const drops = Array.from({ length: 12 }, () => ({ kite: bigKite(6), dor: new Ribbon(40, 0xfff4f8, scene, 5), ring: null })), loot = { k: null, t: 0 };
 drops.forEach(d => { d.ring = document.createElement('div'); d.ring.className = 'catch'; d.ring.hidden = true; $('hud').prepend(d.ring); });
 const onScreen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, ok: q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 }; };
 function placeDrops(dt, t) {
@@ -212,7 +211,7 @@ function nightLife(dt, t) {
   for (const s of shells) { s.age += dt; for (const v of s.v) { v[3] += v[0] * dt; v[4] += v[1] * dt; v[1] -= 3.2 * dt; stars.put(dirOf(s.az + v[3], s.el + v[4]).multiplyScalar(900), ...s.c.map(q => q * Math.max(0, 1 - s.age / 1.7)), px * 5); } } shells = shells.filter(s => s.age < 1.7); stars.done();
 }
 function burst(az, el) { const c = [[1, .3, .25], [1, .8, .25], [.35, 1, .5], [.4, .7, 1], [1, .45, .8]][Math.random() * 5 | 0], v = []; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.3, s = 2 + Math.random() * 6; v.push([Math.cos(a) * s, Math.sin(a) * s + 1.5, 0, 0, 0]); } shells.push({ az, el, c, v, age: 0 }); sound.boom(); }
-async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); handU.tone.value.set(on ? 0xf2dcd0 : 0xffffff); dors.material.opacity = on ? .07 : .16; }
+async function setNight(on) { night = on; picture.t.value = await sky(on); crowdU.dim.value.set(on ? 0x5a628f : 0xffffff); handU.tone.value.set(on ? 0xf2dcd0 : 0xffffff); }
 
 // ---- touch: swipe down = pull, hold and move up = let out, tap = dip and turn ----
 const root = $('root'); let touch = null;
