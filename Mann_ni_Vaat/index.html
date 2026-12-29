@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="gu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>મનની વાત · Mann ni Vaat</title>
+<title>Mann ni Vaat</title>
 <meta name="description" content="A guessing game for 2 friends, each on their own phone. Gujarati, Hindi and English.">
-<meta property="og:title" content="મનની વાત · Mann ni Vaat">
-<meta property="og:description" content="રમવા માટે લિંક ખોલો. ખાતાની જરૂર નથી. Tap to join, no account needed.">
+<meta property="og:title" content="Mann ni Vaat">
+<meta property="og:description" content="Tap to join, no account needed.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
@@ -67,13 +67,13 @@ h3{margin:0;font-size:17px}
 /* asking and answering */
 .row{display:flex;gap:8px}.row input{flex:1}.even>*{flex:1}.row .go{font-size:18px}
 .said{font-size:24px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
-.three{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three :last-child{grid-column:1/-1}
+.hints .tags button{font-weight:700}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags button{min-height:44px;padding:6px 13px;font-size:16px}.tags span{padding:9px 4px}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}.cat{display:flex;align-items:center;gap:10px;text-align:start;min-height:52px}.cat span{font-size:23px}
 .cash{font-size:24px;font-weight:700;text-align:center}.units{display:flex;gap:6px}.units button{flex:1 1 auto;padding:6px 5px;font-size:14px;white-space:nowrap}
 .known{text-align:center;font-weight:700;padding:10px 14px}
 .log{list-style:none;margin:0;padding:0;display:grid;gap:2px}.log li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 10px;border-bottom:1px solid var(--line)}
-.q{flex:1 1 150px;overflow-wrap:anywhere}.ans{flex:none;padding:2px 13px;font-weight:700;font-size:16px}.mark{flex:none;min-height:44px;padding:4px 12px;font-size:15px}
+.q{flex:1 1 150px;overflow-wrap:anywhere}.ans{flex:none;max-width:100%;overflow-wrap:anywhere;padding:2px 13px;font-weight:700;font-size:16px}.mark{flex:none;min-height:44px;padding:4px 12px;font-size:15px}
 .picks{display:grid;gap:8px}.picks .go{font-size:18px;min-height:46px}
 dialog{border:0;border-radius:22px;background:#2b3c48;color:#fff;width:min(540px,calc(100vw - 24px));max-height:88dvh;padding:18px;overflow:auto}dialog::backdrop{background:#0b1015c7}
 @media (max-height:700px){#app{gap:10px;padding-top:8px}.fill{gap:14px}.go{min-height:52px}h1{font-size:clamp(48px,16vw,80px)}}
@@ -84,14 +84,15 @@ dialog{border:0;border-radius:22px;background:#2b3c48;color:#fff;width:min(540px
 <main id="app"></main>
 <dialog id="dlg"></dialog>
 <script src="peerjs-1.5.5.min.js"></script>
-<script src="rules.js?v=3"></script>
-<script src="words.js?v=3"></script>
-<script src="asks.js?v=3"></script>
-<script src="text.js?v=3"></script>
-<script src="bot.js?v=3"></script>
-<script src="lock.js?v=3"></script>
-<script src="online.js?v=3"></script>
-<script src="look.js?v=3"></script>
-<script src="screen.js?v=3"></script>
+<script src="rules.js?v=4"></script>
+<script src="words.js?v=4"></script>
+<script src="asks.js?v=4"></script>
+<script src="text.js?v=4"></script>
+<script src="bot.js?v=4"></script>
+<script src="hints.js?v=4"></script>
+<script src="lock.js?v=4"></script>
+<script src="online.js?v=4"></script>
+<script src="look.js?v=4"></script>
+<script src="screen.js?v=4"></script>
 </body>
 </html>

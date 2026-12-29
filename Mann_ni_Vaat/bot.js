@@ -82,6 +82,13 @@ function topic(g, raw) { // the question of words.js and asks.js that fits best:
   return best;
 }
 // What a typed question means: { say: words for the screen, a: s => 1, 0 or 2 for a secret s }, or null
+const OPEN = set('kai kay kayu kaya kayo kyu kon kone kaun kaunsa konsa ketla ketli ketlu kitna kitne kitni kahan kaha kya shema semathi shu su sena shena which who what how where when hint clue'), NOTOPEN = new Set(['shu', 'su', 'kya', 'kai', 'kay']); // "shu e gujarati che?" is a yes/no question
+function openRead(g, full) { // "kai team no che?": the hint it asks for, or -1
+  const words = full.map(loose), wh = full.filter(w => OPEN.has(loose(w))); if (!wh.length) return -1;
+  let best = -1, size = 0, at = 0; hintsFor(g).forEach((x, i) => { for (const p of x.words) { const q = p.split(' ').map(loose), n = q.join('').length; if (n > size && q.every(w => words.some(y => near(y, w)))) { best = i; size = n; at = words.findIndex(y => near(y, q[0])); } } });
+  if (wh.some(w => !NOTOPEN.has(w))) return best; // with only "shu" or "kya" it is open when the thing comes straight after it: "kya desh no che?"
+  return best >= 0 && at > 0 && (NOTOPEN.has(full[at - 1]) || at === full.length - 1) ? best : -1;
+}
 function botReads(g, text) {
   const full = cut(text), related = full.some(w => RELATED.has(w)), raw = full.filter(w => !FILLER.has(w)), all = raw.map(loose); if (!full.length) return null;
   // "... or not?" at the end is not a "not"
@@ -89,6 +96,7 @@ function botReads(g, text) {
   const not = has(words, NOT), tell = (say, a) => ({ say: not ? () => t('opposite', say()) : say, a: s => not ? flat3[a(s)] : a(s) });
   const more = has(words, MORE), less = has(words, LESS), n = numberIn(words, more || less), compare = (value, about = 1) => s => { const v = value(s); return !v || !more && !less ? v ? yes(v === n) : 2 : v < n * about && v * about > n && about > 1 ? 2 : yes(less && !more ? v < n : v > n); };
   const sign = () => t(less && !more ? 'under' : more ? 'above' : 'equal', g.cat === 'money' || COST[g.kind] ? rupees(n) : n);
+  const hint = HIDE[groupOf(g.cat, g.kind)] && readyFor(g.cat, g.kind).some(q => Object.values(q).some(s => cut(s).join(' ') === full.join(' '))) || (x => x && x.to - x.from > 2)(named(g, full)) ? -1 : openRead(g, full); if (hint >= 0) return { hint, say: () => hintsFor(g)[hint].text[lang], a: () => 2 };
   if (g.cat === 'money') return moneyReads(full.map(loose), n, more, less, tell);
   // the ready-made question itself, word for word
   const same3 = readyFor(g.cat, g.kind).findIndex(q => Object.values(q).some(s => cut(s).join(' ') === full.join(' '))); if (same3 >= 0) return tellTopic(g, same3, false);
@@ -127,9 +135,9 @@ function moneyReads(words, n, more, less, tell) {
   return words.every(w => known.has(w) || NOT.has(w) || /^\d+$/.test(w) || TIMES_[w]) ? tell(() => t('isIt', rupees(n)), s => yes(s === n)) : null;
 }
 function botAnswer(g, seat, q) { // 1 yes, 0 no, 2 don't know
-  const s = g.sec[seat];
+  const s = g.sec[seat]; if (q.op === 'hint') return hintAnswer(g, s, q.i) || 2;
   if (checkable({ q })) return (q.op === 'more' ? s > q.v : s < q.v) ? 1 : 0;
-  if (q.op === 'text') return botReads(g, q.s)?.a(s) ?? 2;
+  if (q.op === 'text') { const r = botReads(g, q.s); return r?.hint >= 0 ? hintAnswer(g, s, r.hint) || 2 : r?.a(s) ?? 2; }
   return q.op === 'ready' ? { y: 1, n: 0 }[factOf(g.kind, s, q.i)] ?? 2 : 2;
 }
 function botMove(g, seat) { // [move, value] for the computer's turn, from its own questions only

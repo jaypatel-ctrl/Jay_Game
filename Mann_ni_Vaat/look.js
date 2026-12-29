@@ -41,7 +41,7 @@ function ink(g, b, e) { // dark words, in the same font and place as the hidden 
 const PAINTERS = [ // the first one that fits an element is used
   ['.ink', ink], ['.think', bubble],
   ['.face', (g, b, e) => slab(g, b, WHO[e.dataset.who % 10], 99, '#ffffff', 2)],
-  ['.looks button', swatch], ['.ans', (g, b, e, L) => slab(g, b, e.dataset.a === '1' ? '#2f7a58' : e.dataset.a === '0' ? '#5a6472' : L.btn, 99, 'rgba(255,255,255,.35)', 1)],
+  ['.looks button', swatch], ['.ans', (g, b, e, L) => slab(g, b, e.dataset.a === '1' ? '#2f7a58' : e.dataset.a === '0' ? '#5a6472' : e.dataset.a === '3' ? '#2b6f8a' : L.btn, 15, 'rgba(255,255,255,.35)', 1)],
   ['.go.two', (g, b) => slab(g, b, PAPER, 17)], ['.red,.warn,.lie', (g, b) => slab(g, b, RED, 14)],
   ['.go', (g, b, e, L) => slab(g, b, L.go, 17, 'rgba(255,255,255,.35)')], ['.gold,button[aria-pressed=true]', (g, b, e, L) => slab(g, b, L.go, 13)],
   ['button', (g, b, e, L) => slab(g, b, L.btn, 13, 'rgba(255,255,255,.22)', 1)], ['input,select', (g, b, e, L) => { g.fillStyle = L.field; shape(g, b.x, b.y, b.w, b.h, 13); g.fill(); g.strokeStyle = L.edge; g.lineWidth = 1.5; g.stroke(); }],

@@ -2,11 +2,12 @@
 
 https://jaypatel-ctrl.github.io/Jay_Game/Mann_ni_Vaat/
 
-A guessing game for 2 players, each on their own phone, in Gujarati, Hindi and English. No accounts.
+A guessing game for 2 players, each on their own phone, in English, with Gujarati and Hindi as a choice. No accounts.
 Each player gets a secret from the same category. They take turns asking yes/no questions. A wrong guess costs only the turn. After a right guess the other player gets one last guess, so both can win.
 
 - `words.js`: the secrets and the ready-made questions, in three languages. Add new ones at the end of a list, with their facts in `bot.js` and `asks.js`.
 - `asks.js`: more questions, the words that mean them when typed, and who each is true for (for the computer player).
+- `hints.js`: open questions such as “Which team?”, and the answers the phone suggests.
 - `rules.js`: amounts, turns, guesses and finding false answers.
 - `bot.js`: the computer player for trying the game alone, and the facts it knows about every secret except friends.
 - `online.js`: rooms. The second phone connects directly to the room maker's phone with PeerJS.

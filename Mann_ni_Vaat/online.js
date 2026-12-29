@@ -183,7 +183,7 @@ function okEntry(g, e) {
   if (!e || typeof e !== 'object' || !int(e.s, 0, 1)) return null;
   if (e.k === 'give') return { k: 'give', s: e.s };
   if (e.k === 'guess') return okSecret(g, e.v) ? { k: 'guess', s: e.s, v: e.v, ok: e.ok === -1 ? -1 : bit(e.ok) } : null;
-  const q = e.k === 'ask' && int(e.a, -1, 2) && okQuestion(g, e.q); return q ? { k: 'ask', s: e.s, q, a: e.a, lie: bit(e.lie) } : null;
+  const q = e.k === 'ask' && int(e.a, -1, 3) && okQuestion(g, e.q); return q ? { k: 'ask', s: e.s, q, a: e.a, said: e.a === 3 ? clean(e.said, SAY_MOST) || '…' : '', lie: bit(e.lie) } : null;
 }
 function okView(v) {
   if (!v || typeof v !== 'object') return null;

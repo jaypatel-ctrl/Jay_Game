@@ -1,9 +1,9 @@
 // Everything on the screen. It is drawn again from scratch after each change.
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-let lang = T[kept(localStorage, 'vaatLang')] ? kept(localStorage, 'vaatLang') : 'gu', sound = kept(localStorage, 'vaatSound') !== 0;
+let lang = T[kept(localStorage, 'vaatLang2')] ? kept(localStorage, 'vaatLang2') : 'en', sound = kept(localStorage, 'vaatSound') !== 0;
 let page = 'home', note = '', busy = false, sent = false, sureId = -1, copied = false, audio = null;
 let allAsks = false, ready = -1, puzzled = false, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
-const fields = { name: '', code: '', q: '', amount: '', friend: '', find: '', gAmount: '' }; // what has been typed, kept while the page is drawn again
+const fields = { name: '', code: '', q: '', amount: '', friend: '', find: '', gAmount: '', said: '' }; // what has been typed, kept while the page is drawn again
 const ICONS = { any: '🎲', money: '💰', filmy: '🎬', cricket: '🏏', food: '🍛', place: '📍', home: '🏠', friends: '👨‍👩‍👧' };
 const invited = ((/^#r=([A-Za-z]{10})$/.exec(location.hash) || [])[1] || '').toUpperCase();
 
@@ -23,11 +23,11 @@ function inWords(n) { // 1250000 -> 12 lakh 50 thousand
   if (!out.length) return ''; if (n) out.push(n); return out.join(' ');
 }
 const secretName = (g, v) => v === -1 ? '…' : g.cat === 'money' ? rupees(v) : g.cat === 'friends' ? g.friends[v] : WORDS[g.cat][g.kind][v][lang];
-const question = (g, q) => q.op === 'text' ? q.s : q.op === 'ready' ? readyFor(g.cat, g.kind)[q.i][lang] : t(q.op + 'Q', rupees(q.v));
+const question = (g, q) => q.op === 'text' ? q.s : q.op === 'hint' ? '💡 ' + hintsFor(g)[q.i].text[lang] : q.op === 'ready' ? readyFor(g.cat, g.kind)[q.i][lang] : t(q.op + 'Q', rupees(q.v));
 
 function goHome(why = '', to = 'home') { page = invited ? 'join' : to; note = why; busy = false; if (dlg.open) dlg.close(); draw(); }
-function setLang(l) { lang = l; keep(localStorage, 'vaatLang', l); document.documentElement.lang = l; draw(); if (dlg.open) fillSheet(); }
-const langs = () => h('div', { class: 'langs' }, [['gu', 'ગુ'], ['hi', 'हि'], ['en', 'En']].map(([l, s]) => btn(s, () => setLang(l), '', { 'aria-pressed': String(l === lang), 'aria-label': { gu: 'ગુજરાતી', hi: 'हिन्दी', en: 'English' }[l] })));
+function setLang(l) { lang = l; keep(localStorage, 'vaatLang2', l); document.documentElement.lang = l; draw(); if (dlg.open) fillSheet(); }
+const langs = () => h('div', { class: 'langs' }, [['en', 'En'], ['gu', 'ગુ'], ['hi', 'हि']].map(([l, s]) => btn(s, () => setLang(l), '', { 'aria-pressed': String(l === lang), 'aria-label': { gu: 'ગુજરાતી', hi: 'हिन्दी', en: 'English' }[l] })));
 const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(localStorage, 'vaatLook', l); draw(); if (dlg.open) fillSheet(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
 const howTo = () => h('details', { class: 'box' }, h('summary', null, t('how')), h('ul', null, T[lang].rules.map(r => h('li', null, r))));
 const enter = go => e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
@@ -94,7 +94,7 @@ const leaveBtn = () => twice(t('leave'), t('leaveSure'), () => { leave(); goHome
 
 // ---- the game ----
 const them = () => view.names[1 - view.me], stuck = () => sent || !!trouble;
-function go(k, v) { if (stuck()) return; sent = true; puzzled = false; ready = -1; fields.q = fields.amount = fields.gAmount = fields.find = ''; sure = null; if (dlg.open) dlg.close(); send(k, v); draw(); }
+function go(k, v) { if (stuck()) return; sent = true; puzzled = false; ready = -1; fields.said = fields.q = fields.amount = fields.gAmount = fields.find = ''; sure = null; if (dlg.open) dlg.close(); send(k, v); draw(); }
 function game() {
   const v = view, mine = v.log.filter(e => e.s === v.me), theirs = v.log.filter(e => e.s !== v.me);
   return [h('div', { class: 'top' }, h('div', { class: 'info' }, h('b', null, ICONS[v.cat] + ' ' + T[lang].cats[v.cat]), h('span', { class: 'soft' }, T[lang].kinds[v.kind || v.cat] + ' · ' + t('round', v.r))), btn(t('menu'), () => openSheet('menu'))),
@@ -118,11 +118,20 @@ function doing(v) { // what to do now
   if (v.ph === 'answer') {
     if (my) return box(h('p', { class: 'said' }, question(v, last.q)), h('b', { role: 'status' }, t('waitAns', them())));
     return box(h('span', { class: 'soft' }, t('asks', them())), h('p', { class: 'said', role: 'status' }, question(v, last.q)),
-      h('div', { class: 'three' }, btn(t('yes'), () => go('ans', 1), 'go', { disabled: stuck() }), btn(t('no'), () => go('ans', 0), 'go', { disabled: stuck() }), btn(t('dk'), () => go('ans', 2), '', { disabled: stuck() })));
+      last.q.op !== 'hint' && h('div', { class: 'row even' }, btn(t('yes'), () => go('ans', 1), 'go', { disabled: stuck() }), btn(t('no'), () => go('ans', 0), 'go', { disabled: stuck() })),
+      !checkable(last) && wordAnswer(v, last), btn(t('dk'), () => go('ans', 2), '', { disabled: stuck() }));
   }
   if (!my) return box(miss, h('b', { role: 'status' }, t('waitAsk', them())));
-  return box(miss, h('b', { role: 'status' }, t('turn')), v.cat === 'money' && moneyAsk(), wordAsk(v),
+  return box(miss, h('b', { role: 'status' }, t('turn')), hintRow(v), v.cat === 'money' && moneyAsk(), wordAsk(v),
     btn(t('guess'), () => openSheet('guess'), 'go two', { disabled: stuck() }), twice(t('give'), t('giveSure'), () => go('give')));
+}
+function wordAnswer(v, e) { // an answer in words; for a hint the phone suggests one
+  const idea = e.q.op === 'hint' && hintAnswer(v, v.sec[v.me], e.q.i), say = () => { if (clean(fields.said, SAY_MOST)) go('ans', fields.said); };
+  return [idea && btn(idea, () => go('ans', idea), 'go', { disabled: stuck() }), h('div', { class: 'row' }, h('input', { 'data-f': 'said', value: fields.said, maxlength: SAY_MOST, placeholder: t('sayHint'), 'aria-label': t('sayHint'), autocomplete: 'off', enterkeyhint: 'send', onkeydown: enter(say), oninput: e => fields.said = e.target.value }), btn(t('sendIt'), say, 'gold', { disabled: stuck() }))];
+}
+function hintRow(v) {
+  const used = v.log.filter(e => e.s === v.me && e.q?.op === 'hint').map(e => e.q.i), left = hintsFor(v).map((_, i) => i).filter(i => !used.includes(i));
+  return left.length > 0 && h('div', { class: 'stack hints' }, h('b', null, '💡 ' + t('hints')), h('div', { class: 'tags' }, left.map(i => btn(hintsFor(v)[i].text[lang], () => go('ask', { op: 'hint', i }), 'gold', { disabled: stuck() }))));
 }
 function wordAsk(v) {
   const used = v.log.filter(e => e.s === v.me && e.q?.op === 'ready').map(e => e.q.i), asks = offered(v.cat, v.kind).filter(i => !used.includes(i)), money = v.cat === 'money';
@@ -151,7 +160,7 @@ function entry(e, v) {
   if (e.k === 'give') return h('li', null, h('span', { class: 'q' }, '🏳️ ' + t('gaveUp')));
   if (e.k === 'guess') return h('li', null, h('span', { class: 'q' }, h('b', null, t('guessed', secretName(v, e.v)))), h('span', { class: 'ans', 'data-a': e.ok }, e.ok < 0 ? '…' : t(e.ok ? 'right' : 'wrong')));
   const mark = end && e.s === v.me && e.a !== 2 && e.a >= 0 && !checkable(e) && btn(lie ? '✓ ' + t('lie') : t('isLie'), () => { if (!trouble) send('flag', v.log.indexOf(e)); }, 'mark', { 'aria-pressed': String(!!lie) });
-  return h('li', { class: lie ? 'lie' : '' }, h('span', { class: 'q' }, question(v, e.q), solo && e.s === v.me && e.q.op === 'text' && h('small', null, t('heard', botReads(v, e.q.s)?.say() || '?')), lie && !mark && h('b', null, ' · ' + t('lie'))), h('span', { class: 'ans', 'data-a': e.a }, e.a < 0 ? '…' : t(['no', 'yes', 'dk'][e.a])), mark);
+  return h('li', { class: lie ? 'lie' : '' }, h('span', { class: 'q' }, question(v, e.q), solo && e.s === v.me && e.q.op === 'text' && h('small', null, t('heard', botReads(v, e.q.s)?.say() || '?')), lie && !mark && h('b', null, ' · ' + t('lie'))), h('span', { class: 'ans', 'data-a': e.a }, e.a < 0 ? '…' : e.a === 3 ? e.said : t(['no', 'yes', 'dk'][e.a])), mark);
 }
 
 // ---- the end: both secrets and every answer ----
@@ -199,7 +208,7 @@ function draw(old) { // old: the view before this one, when a new one has just c
   const f = document.activeElement?.dataset?.f, caret = f && document.activeElement.selectionStart, arrived = arguments.length > 0, moved = arrived && phase === 'game' && (old?.r !== view.r || old?.n !== view.n);
   if (phase === 'game' && arrived) sent = false;
   if (moved) {
-    if (old?.r !== view.r) { hidden = puzzled = false; ready = -1; fields.q = fields.amount = ''; }
+    if (old?.r !== view.r) { hidden = puzzled = false; ready = -1; fields.said = fields.q = fields.amount = ''; }
     if (sheet === 'guess' && !(myMove(view) && view.ph !== 'answer')) dlg.close();
     if (sound) { if (view.ph === 'end') { if (old?.ph !== 'end') chime([520, 660, 780, 1040]); } else if (myMove(view)) chime([520, 780]); }
   }
