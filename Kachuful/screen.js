@@ -1,6 +1,6 @@
 // Everything on the screen. It is drawn again from scratch after each change.
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-let lang = T[kept(localStorage, 'kachufulLang')] ? kept(localStorage, 'kachufulLang') : 'gu', sound = kept(localStorage, 'kachufulSound') !== 0;
+let lang = T[kept(Safe.local, 'kachufulLang')] ? kept(Safe.local, 'kachufulLang') : 'gu', sound = kept(Safe.local, 'kachufulSound') !== 0;
 let page = 'home', note = '', busy = false, picked = -1, sent = false, hint = '', sureId = -1, copied = false, audio = null;
 const fields = { name: '', code: '' }; // what has been typed, kept while the page is drawn again
 const invited = ((/^#r=([A-Za-z]{6})$/.exec(location.hash) || [])[1] || '').toUpperCase();
@@ -17,9 +17,9 @@ const face = (name, i) => h('span', { class: 'face', 'data-who': i, 'aria-hidden
 const btn = (label, onclick, cls, more) => h('button', { class: cls, onclick, type: 'button', ...more }, / two|^chip/.test(cls) ? h('span', { class: 'ink' }, label) : label); // dark words on a light button
 
 function goHome(why = '', to = 'home') { page = invited ? 'join' : to; note = why; busy = false; if (dlg.open) dlg.close(); draw(); }
-function setLang(l) { lang = l; keep(localStorage, 'kachufulLang', l); document.documentElement.lang = l; draw(); }
+function setLang(l) { lang = l; keep(Safe.local, 'kachufulLang', l); document.documentElement.lang = l; draw(); }
 const langs = () => h('div', { class: 'langs' }, [['gu', 'ગુ'], ['hi', 'हि'], ['en', 'En']].map(([l, s]) => btn(s, () => setLang(l), '', { 'aria-pressed': String(l === lang), 'aria-label': { gu: 'ગુજરાતી', hi: 'हिन्दी', en: 'English' }[l] })));
-const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(localStorage, 'kachufulLook', l); draw(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
+const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(Safe.local, 'kachufulLook', l); draw(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
 const howTo = () => h('details', { class: 'box' }, h('summary', null, t('how')), h('ul', null, T[lang].rules.map(r => h('li', null, r))));
 const field = (key, props) => h('label', null, t(key), h('input', { value: fields[key], autocomplete: 'off', oninput: e => fields[key] = e.target.value, onkeydown: e => { if (e.key === 'Enter') app.querySelector('.go')?.click(); }, ...props }));
 
@@ -141,7 +141,7 @@ function roundEnd() {
 }
 function openScores() { if (!dlg.open) dlg.showModal(); fillScores(); }
 function fillScores() {
-  const snd = btn(t('sound') + ': ' + t(sound ? 'on' : 'off'), () => { sound = !sound; keep(localStorage, 'kachufulSound', bit(sound)); fillScores(); });
+  const snd = btn(t('sound') + ': ' + t(sound ? 'on' : 'off'), () => { sound = !sound; keep(Safe.local, 'kachufulSound', bit(sound)); fillScores(); });
   dlg.replaceChildren(h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'stack' }, h('h2', null, t('scores')), ranking(view), view.hist.length ? allRounds(view) : '', btn(t('close'), () => dlg.close(), 'go'), h('div', { class: 'top' }, snd, leaveBtn()), langs(), looks(), howTo())); paint();
 }
 
@@ -176,7 +176,7 @@ document.addEventListener('visibilitychange', stayAwake); addEventListener('resi
 
 document.documentElement.lang = lang;
 { // a page that was reloaded in the middle of a game goes straight back to it
-  const saved = savedRoom(), mine = kept(sessionStorage, 'kachufulHost'), joined = kept(sessionStorage, 'kachufulJoin');
+  const saved = savedRoom(), mine = kept(Safe.tab, 'kachufulHost'), joined = kept(Safe.tab, 'kachufulJoin');
   page = invited ? 'join' : 'home';
   if (!invited && saved && mine === saved.code) { busy = true; page = 'make'; note = 'making'; createRoom('', saved); }
   else if (joined && /^[A-Z]{6}$/.test(joined.code) && (!invited || invited === joined.code)) { busy = true; page = 'join'; note = 'joining'; fields.name = clean(joined.name); fields.code = joined.code; joinRoom(fields.name, joined.code); }

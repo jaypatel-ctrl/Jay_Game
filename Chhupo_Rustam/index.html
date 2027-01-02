@@ -68,13 +68,14 @@ details ol{margin:4px 0 0;padding-inline-start:22px;display:grid;gap:6px}
 <canvas id="paper" aria-hidden="true"></canvas>
 <main id="app"></main>
 <script src="mqtt-5.18.1.min.js"></script>
+<script src="safe.js"></script>
 <script src="room.js"></script>
 <script src="look.js"></script>
 <script>
 {
 // ---------- Text. {n} is replaced by a value. ----------
 const T={
-en:{title:'Chhupo Rustam',look:'Colour',tag:'One phone, one secret word, one bluffer.',players:'Players',add:'Add player',player:'Player',remove:'Remove',
+en:{lock:'Everyone here? Lock the room',unlock:'Room locked. Tap to open',kick:'Remove {n}',sureK:'Remove?',isLocked:'The room maker has locked this room.',kicked:'The room maker removed you from the room.',maker:'room maker',title:'Chhupo Rustam',look:'Colour',tag:'One phone, one secret word, one bluffer.',players:'Players',add:'Add player',player:'Player',remove:'Remove',
  rules:'Round settings',imps:'Chhupo Rustams',mode:'What the Chhupo Rustam sees',classic:'“You are the Chhupo Rustam”',decoy:'A similar word',
  classicD:'The Chhupo Rustam knows, and has to bluff.',decoyD:'Nobody is told. The Chhupo Rustam may not know it is them.',
  hint:'Give the Chhupo Rustam the category as a hint',both:'Show words in all languages',on:'On',off:'Off',timer:'Discussion timer',min:'{n} min',
@@ -96,7 +97,7 @@ en:{title:'Chhupo Rustam',look:'Colour',tag:'One phone, one secret word, one blu
  pick:'Tap the player you suspect, then send your vote.',pickN:'Tap the {n} players you suspect, then send your vote.',sendV:'Send vote',waitV:'Waiting for votes from: {n}',countV:'Count the votes now',
  choose:'You were caught! Pick the group’s word to steal the win.',guessing:'{n} was caught, and is guessing the word.',giveUp:'End the guess',votes:'Votes',guessed:'The Chhupo Rustam guessed {n}',
  dealer:'{n} started this round and is away. Wait for them, or end the round.',leave:'Leave room'},
-gu:{title:'છૂપો રુસ્તમ',look:'રંગ',tag:'એક ફોન, એક ગુપ્ત શબ્દ, એક ઢોંગી.',players:'ખેલાડીઓ',add:'ખેલાડી ઉમેરો',player:'ખેલાડી',remove:'કાઢી નાખો',
+gu:{lock:'બધા આવી ગયા? રૂમ લૉક કરો',unlock:'રૂમ લૉક છે. ખોલવા દબાવો',kick:'{n} ને કાઢો',sureK:'કાઢવા છે?',isLocked:'રૂમ બનાવનારે રૂમ લૉક કર્યો છે.',kicked:'રૂમ બનાવનારે તમને રૂમમાંથી કાઢ્યા.',maker:'રૂમ બનાવનાર',title:'છૂપો રુસ્તમ',look:'રંગ',tag:'એક ફોન, એક ગુપ્ત શબ્દ, એક ઢોંગી.',players:'ખેલાડીઓ',add:'ખેલાડી ઉમેરો',player:'ખેલાડી',remove:'કાઢી નાખો',
  rules:'રમતના નિયમો',imps:'કેટલા છૂપા રુસ્તમ',mode:'છૂપા રુસ્તમને શું દેખાય',classic:'“તમે છૂપા રુસ્તમ છો”',decoy:'મળતો આવતો શબ્દ',
  classicD:'છૂપા રુસ્તમને ખબર હોય છે અને તેણે ઢોંગ કરવાનો છે.',decoyD:'કોઈને કહેવામાં આવતું નથી. છૂપા રુસ્તમને પોતાને પણ ખબર ન હોય.',
  hint:'છૂપા રુસ્તમને સંકેત તરીકે વિભાગ બતાવો',both:'શબ્દ બધી ભાષામાં બતાવો',on:'ચાલુ',off:'બંધ',timer:'ચર્ચાનો સમય',min:'{n} મિનિટ',
@@ -118,7 +119,7 @@ gu:{title:'છૂપો રુસ્તમ',look:'રંગ',tag:'એક ફો�
  pick:'જેના પર શંકા હોય તે ખેલાડીને પસંદ કરો અને મત મોકલો.',pickN:'જેમના પર શંકા હોય તે {n} ખેલાડી પસંદ કરો અને મત મોકલો.',sendV:'મત મોકલો',waitV:'આમના મત બાકી છે: {n}',countV:'હમણાં જ મત ગણો',
  choose:'તમે પકડાઈ ગયા! જીતવા માટે બધાનો શબ્દ પસંદ કરો.',guessing:'{n} પકડાઈ ગયા અને હવે શબ્દ ધારે છે.',giveUp:'ધારવાનું બંધ કરો',votes:'મત',guessed:'છૂપા રુસ્તમે ધાર્યું: {n}',
  dealer:'આ રાઉન્ડ શરૂ કરનાર {n} હાજર નથી. રાહ જુઓ અથવા રાઉન્ડ બંધ કરો.',leave:'રમત છોડો'},
-hi:{title:'छुपा रुस्तम',look:'रंग',tag:'एक फ़ोन, एक गुप्त शब्द, एक ढोंगी।',players:'खिलाड़ी',add:'खिलाड़ी जोड़ें',player:'खिलाड़ी',remove:'हटाएँ',
+hi:{lock:'सब आ गए? रूम लॉक करें',unlock:'रूम लॉक है। खोलने के लिए दबाएँ',kick:'{n} को हटाएँ',sureK:'हटाना है?',isLocked:'रूम बनाने वाले ने रूम लॉक किया है।',kicked:'रूम बनाने वाले ने आपको रूम से हटा दिया।',maker:'रूम बनाने वाला',title:'छुपा रुस्तम',look:'रंग',tag:'एक फ़ोन, एक गुप्त शब्द, एक ढोंगी।',players:'खिलाड़ी',add:'खिलाड़ी जोड़ें',player:'खिलाड़ी',remove:'हटाएँ',
  rules:'खेल के नियम',imps:'कितने छुपे रुस्तम',mode:'छुपे रुस्तम को क्या दिखे',classic:'“आप छुपे रुस्तम हैं”',decoy:'मिलता-जुलता शब्द',
  classicD:'छुपे रुस्तम को पता होता है और उसे ढोंग करना है।',decoyD:'किसी को बताया नहीं जाता। छुपे रुस्तम को खुद भी शायद पता न हो।',
  hint:'छुपे रुस्तम को संकेत के तौर पर श्रेणी दिखाएँ',both:'शब्द सभी भाषाओं में दिखाएँ',on:'चालू',off:'बंद',timer:'चर्चा का समय',min:'{n} मिनट',
@@ -232,7 +233,7 @@ const KEY='imposter-game-1',MAX=12,app=document.getElementById('app');
 const mk=(id,name='')=>({id,name,score:0});
 const LANGS=[['en','English'],['gu','ગુજરાતી'],['hi','हिन्दी']];
 let S={lang:LANGS.find(l=>navigator.language.toLowerCase().startsWith(l[0]))?.[0]||'en',players:[1,2,3,4].map(i=>mk(i)),nid:5,imps:1,mode:'classic',hint:true,both:true,mins:3,cats:W.map((_,i)=>i),rounds:0,used:[],phase:'setup',r:null};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const save=()=>{try{Safe.local.setItem(KEY,JSON.stringify(S))}catch{}};
 const t=(k,v={})=>T[S.lang][k].replace(/\{(\w)\}/g,(_,x)=>v[x]);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const on=()=>S.phase=='online',R=()=>on()?O.g:S.r;   // R(): the round on screen, one-phone or online
@@ -333,22 +334,30 @@ function deal(){S.imps=Math.min(S.imps,maxImps());const ids=S.players.map((_,i)=
 // g = the round. Only the player who started it (g.by) moves it on, from the others' imp. The highest e wins, then the highest by.
 // g.ph: lobby, clue, vote, guess, result. All of it comes from other people's phones, so it is checked by okG/okP and escaped.
 const SK='imposter-online-1',rid=()=>Math.random().toString(36).slice(2,8).padEnd(6,'0');
-let O={id:rid(),r:'',n:'',t:0,g:null,mine:{e:0,c:[],v:[],x:-1},seen:false,sel:[],state:'off',html:{},ps:[]},room=null;
-try{Object.assign(O,JSON.parse(sessionStorage.getItem(SK))||{})}catch{}
-const keep=()=>{const {id,r,n,t,g,mine}=O;try{sessionStorage.setItem(SK,JSON.stringify({id,r,n,t,g,mine}))}catch{}};
+let O={id:rid(),r:'',n:'',t:0,g:null,mine:{e:0,c:[],v:[],x:-1},seen:false,sel:[],state:'off',html:{},ps:[],mk:0,ctl:null,bad:''},room=null;
+const keep=()=>{const {id,r,n,t,g,mine,mk,ctl}=O;Safe.tab.setItem(SK,JSON.stringify({id,r,n,t,g,mine,mk,ctl}))};
 const isId=x=>typeof x=='string'&&/^[a-z0-9]{1,10}$/.test(x),str=(x,n)=>typeof x=='string'&&x.length<=n,int=(x,n)=>Number.isInteger(x)&&x>=0&&x<n;
 const okP=p=>p&&isId(p.id)&&str(p.n,14)&&p.n.trim()&&Number.isFinite(p.t)&&Array.isArray(p.c)&&p.c.every(c=>str(c,20))&&Array.isArray(p.v)&&Number.isInteger(p.x);
 function okG(g){try{const n=g.p.length;return Number.isSafeInteger(g.e)&&isId(g.by)&&g.sc&&Object.values(g.sc).every(Number.isFinite)&&(g.ph=='lobby'||['clue','vote','guess','result'].includes(g.ph)&&n>2&&n<=MAX&&g.p.every(p=>isId(p.id)&&str(p.n,14))
  &&int(g.c,W.length)&&int(g.w,W[g.c].w.length)&&int(g.side,2)&&g.imps.length&&g.imps.every(i=>int(i,n))&&g.order.length==n&&g.order.every(i=>int(i,n))&&int(g.rd,3)&&g.cl.length<=n*g.rd&&g.cl.every(c=>str(c,20))
  &&g.v.length==n&&g.v.every(v=>Array.isArray(v)&&v.every(i=>int(i,n)))&&Number.isInteger(g.x)&&(g.x<0||int(g.x,W[g.c].w.length*2)))}catch{return false}}
-const mineP=()=>({r:O.r,id:O.id,n:O.n,t:O.t,...O.mine});
+const mineP=()=>({r:O.r,id:O.id,n:O.n,t:O.t,mk:O.mk,...O.mine});
+// The room maker (mk) leads the room: locks it, removes players, and may end any round. When the maker has left, the one who has been here longest leads.
+// ctl = {n: number of the change, lock, ok: ids that were in when it was locked, out: removed ids}. Everyone follows the newest one from the leader.
+// This keeps people out of the game's screens. Someone with the code and a changed copy of the game could still listen, so a new room is the answer to a real intruder.
+const okC=c=>c&&int(c.n,1e9)&&[c.ok,c.out].every(a=>Array.isArray(a)&&a.length<=60&&a.every(isId)),allowed=id=>!O.ctl||!O.ctl.out.includes(id)&&(!O.ctl.lock||O.ctl.ok.includes(id));
+const leader=()=>[...table()].sort((a,b)=>(b.mk?1:0)-(a.mk?1:0)||a.t-b.t||(a.id<b.id?-1:1))[0]?.id,lead=()=>!!O.t&&leader()==O.id;
+const rule=o=>{O.ctl={lock:0,ok:[],out:[],...O.ctl,n:(O.ctl?.n||0)+1,...o};O.ps=O.ps.filter(p=>allowed(p.id));after()};
+const mayEnd=()=>O.g&&(O.g.by==O.id||lead()||!table().some(p=>p.id==O.g.by));
 const table=()=>{const m=new Map(O.ps.map(p=>[p.id,p]));if(O.t)m.set(O.id,mineP());return [...m.values()].sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1))};
 const seat=()=>O.g?.p.findIndex(p=>p.id==O.id)??-1,live=()=>O.g&&['clue','vote','guess'].includes(O.g.ph);
 const act=i=>{const p=table().find(p=>p.id==O.g.p[i].id);return p&&p.e===O.g.e?p:null},here=i=>table().some(p=>p.id==O.g.p[i].id);
 const newer=(a,b)=>!b||a.e>b.e||a.e==b.e&&a.by>b.by||a.e==b.e&&a.by==b.by&&a.by!=O.id;
 let sent='';
-function pub(){keep();if(!room)return;const d={imp:O.t?mineP():null,g:O.t&&O.g?.by==O.id?O.g:null},k=JSON.stringify(d);if(k==sent)return;sent=k;room.publish(d)}
-function sync(peers){O.ps=[];for(const p of Array.isArray(peers)?peers:[]){const {imp,g}=p||{};if(!okP(imp)||imp.r!==O.r||imp.id==O.id)continue;O.ps.push(imp);if(g&&g.by==imp.id&&okG(g)&&newer(g,O.g))O.g=g}
+function pub(){keep();if(!room)return;const d={imp:O.t?mineP():null,g:O.t&&O.g?.by==O.id?O.g:null,ctl:O.ctl&&lead()?O.ctl:null},k=JSON.stringify(d);if(k==sent)return;sent=k;room.publish(d)}
+function sync(peers){O.ps=[];const all=(Array.isArray(peers)?peers:[]).filter(p=>okP(p?.imp)&&p.imp.r===O.r&&p.imp.id!=O.id);O.ps=all.map(p=>p.imp);const chief=leader(),c=all.find(p=>p.imp.id==chief)?.ctl;if(okC(c)&&c.n>(O.ctl?.n||0))O.ctl={n:c.n,lock:c.lock?1:0,ok:c.ok,out:c.out};
+ if(O.t&&!allowed(O.id)){O.bad=O.ctl.out.includes(O.id)?'kicked':'isLocked';const r=O.r;A.leave();history.replaceState(null,'','#'+r);return draw()}
+ O.ps=[];for(const p of all){const {imp,g}=p;if(!allowed(imp.id))continue;O.ps.push(imp);if(g&&g.by==imp.id&&okG(g)&&newer(g,O.g))O.g=g}
  after()}
 function after(){if(O.g&&O.mine.e!=O.g.e){O.mine={e:O.g.e,c:[],v:[],x:-1};O.sel=[];O.seen=false}
  step();pub();if(on())paint()}
@@ -372,10 +381,10 @@ function hangUp(){room?.close();room=null;O.state='ok';history.replaceState(null
 
 // Each part of the screen is replaced only when its own HTML changes, so typing a clue or holding the card is never interrupted.
 function paint(){const box=document.getElementById('on');if(!box)return;const g=O.g,me=seat(),run=O.t&&live(),play=run&&me>=0,dealer=run&&g.by==O.id,parts=[],add=(k,h)=>h&&parts.push([k,h]),fill=(k,h)=>add(k,h);
- const list=table(),names=a=>esc(a.map(nm).join(', '));
- fill('top',`<div class="top">${run?`<span></span><button type="button" class="quiet" data-a="end">${t('end')}</button>`:`<button type="button" class="quiet" data-a="leave">${t(O.t?'leave':'back')}</button>${langs()}`}</div>`);
+ const list=table(),chief=leader(),names=a=>esc(a.map(nm).join(', '));
+ fill('top',`<div class="top">${run?`<span></span>${mayEnd()?`<button type="button" class="quiet" data-a="end">${t('end')}</button>`:''}`:`<button type="button" class="quiet" data-a="leave">${t(O.t?'leave':'back')}</button>${langs()}`}</div>`);
  {if(O.t&&O.state!='ok')fill('st',`<p class="mid" role="status">${t(O.state=='lost'?'lost':'wait')}</p>`);
- if(!O.t){const link=linkCode(),err='<p id="je" role="alert" style="color:#ffb3a6;font-weight:600"></p>',go=k=>`<button class="go">${t(k)}</button>`;
+ if(!O.t){const link=linkCode(),err='<p id="je" role="alert" style="color:#ffb3a6;font-weight:600">'+(O.bad?t(O.bad):'')+'</p>',go=k=>`<button class="go">${t(k)}</button>`;
   fill('join',`<div class="fill"><h1 tabindex="-1">${link?t('joinH',{n:link}):t('onTitle')}</h1><form class="panel" id="jf" novalidate style="display:grid;gap:14px"><label for="jn"><strong>${t('name')}</strong></label><input id="jn" maxlength="14" autocomplete="off">
    ${link?`<input id="jr" type="hidden" value="${link}">${err}${go('join')}`
    :O.typing?`<label for="jr"><strong>${t('code')}</strong><br><small>${t('codeW')}</small></label><input id="jr" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.2em">${err}${go('join')}`
@@ -407,7 +416,7 @@ function paint(){const box=document.getElementById('on');if(!box)return;const g=
   else fill('lh',`<h1 tabindex="-1">${t('onTitle')}</h1>`);
   fill('code',`<div class="mid"><p>${t('code')}</p><div class="big" style="letter-spacing:.12em">${O.r}</div><button type="button" class="go" data-a="share" style="margin-top:10px">${t('share')}</button></div>`);
   const why=list.length<3?t(O.guest&&list.length==1&&O.state=='ok'?'alone':'need2'):!S.cats.length?t('needCat'):'';
-  fill('tb',`<section class="panel"><h2>${t('here',{n:list.length})}</h2>${[...list].sort((a,b)=>(g?.sc[b.id]||0)-(g?.sc[a.id]||0)).map(p=>`<div class="score">${face(hue(p.id))}<span>${esc(p.n)}${p.id==O.id?` (${t('me')})`:''}</span><strong>${g?.sc[p.id]||0}</strong></div>`).join('')}${list.some(p=>g?.sc[p.id])?`<div class="seg" style="margin-top:8px">${btn('oreset','',t('reset'))}</div>`:''}</section>`);
+  fill('tb',`<section class="panel"><h2>${t('here',{n:list.length})}</h2>${[...list].sort((a,b)=>(g?.sc[b.id]||0)-(g?.sc[a.id]||0)).map(p=>`<div class="score">${face(hue(p.id))}<span>${esc(p.n)}${p.id==O.id?` (${t('me')})`:''}${p.id==chief?` · ${t('maker')}`:''}</span><strong>${g?.sc[p.id]||0}${chief==O.id&&p.id!=O.id?` <button type="button" class="quiet" data-a="kick" data-v="${p.id}" aria-label="${esc(t('kick',{n:p.n}))}">✕</button>`:''}</strong></div>`).join('')}${chief==O.id&&list.length>1||O.ctl?.lock&&chief==O.id?`<div class="seg" style="margin-top:8px"><button type="button" data-a="lock">${O.ctl?.lock?'🔒 '+t('unlock'):'🔓 '+t('lock')}</button></div>`:''}${list.some(p=>g?.sc[p.id])?`<div class="seg" style="margin-top:8px">${btn('oreset','',t('reset'))}</div>`:''}</section>`);
   fill('go',`<button type="button" class="go" data-a="ostart"${why?' disabled':''}>${t(g?.ph=='result'?'again2':'start')}</button><p class="mid" style="margin-top:12px" role="status">${why||(list.length>MAX?t('max'):t('call'))}</p>`);
   if(g?.ph=='result'&&g.cl.length)fill('cl',clues(g));
   fill('inv',`<p class="mid">${t('invite')}</p>`);
@@ -427,7 +436,7 @@ app.addEventListener('submit',e=>{e.preventDefault();const v=e.target.querySelec
   const c=box&&box.value.replace(/[૦-૯]/g,d=>d.charCodeAt(0)-0xAE6).replace(/[०-९]/g,d=>d.charCodeAt(0)-0x966).toUpperCase().replace(/[\s-]/g,'');
   if(!v)return bad('nameT',document.getElementById('jn'));
   if(box&&!/^[A-Z0-9]{6}$/.test(c))return bad('codeT',box);
-  O.guest=!!box;O.r=box?c:Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join('');O.n=v.slice(0,14);O.t=Date.now();S.myName=O.n;save();return connect()}
+  O.bad='';O.mk=box?0:1;O.ctl=null;O.guest=!!box;O.r=box?c:Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.getRandomValues(new Uint32Array(1))[0]%23]).join('');O.n=v.slice(0,14);O.t=Date.now();S.myName=O.n;save();return connect()}
  else if(v&&live()){const q=Math.floor(O.g.cl.length/O.g.p.length);O.mine.c=[...O.mine.c];for(let i=O.mine.c.length;i<q;i++)O.mine.c[i]='';O.mine.c[q]=v.slice(0,20)}
  after()});
 
@@ -439,9 +448,11 @@ imps:v=>S.imps=+v,mode:v=>S.mode=v,hint:v=>S.hint=!!v,both:v=>S.both=!!v,mins:v=
 cat(v){v=+v;S.cats=S.cats.includes(v)?S.cats.filter(c=>c!=v):[...S.cats,v]},
 online(){S.phase='online';O.n=O.n||S.myName||'';O.key=undefined;connect()},rounds:v=>S.rounds=+v,
 typing(){O.typing=!O.typing},
-leave(){if(O.t){O.t=0;O.typing=false;O.g=null;O.ps=[];O.mine={e:0,c:[],v:[],x:-1};keep();hangUp()}else S.phase='setup'},
+leave(){if(O.t){O.t=0;O.mk=0;O.ctl=null;O.typing=false;O.g=null;O.ps=[];O.mine={e:0,c:[],v:[],x:-1};keep();hangUp()}else S.phase='setup'},
 async share(){const url=location.origin+location.pathname+'#'+O.r;try{if(navigator.share)return await navigator.share({title:t('title'),url})}catch(e){if(e.name=='AbortError')return}
  try{await navigator.clipboard.writeText(url);const b=app.querySelector('[data-a=share]');if(b){b.textContent=t('copied');setTimeout(()=>b.textContent=t('share'),2500)}}catch{}},
+lock(){if(!lead())return;rule(O.ctl?.lock?{lock:0}:{lock:1,ok:table().map(p=>p.id)})},
+kick(id){if(!lead()||id==O.id)return;rule({lock:1,ok:table().map(p=>p.id).filter(x=>x!=id),out:[...(O.ctl?.out||[]),id].slice(-60)})}, // locks too, or the same person could walk straight back in with the code
 oreset(){fresh({ph:'lobby',sc:{}});after()},
 ostart(){const l=table().slice(0,MAX),n=l.length;if(n<3||!S.cats.length||live())return;const ids=l.map((_,i)=>i);
  fresh({ph:'clue',p:l.map(p=>({id:p.id,n:p.n})),...pickWord(),imps:shuffle(ids).slice(0,Math.min(S.imps,maxImps(n))).sort((a,b)=>a-b),order:shuffle(ids),mode:S.mode,hint:S.hint,rd:S.rounds,cl:[],v:ids.map(()=>[]),x:-1,won:''});after()},
@@ -460,6 +471,7 @@ open(){S.r.open=true},won:v=>finish(v)};
 
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const {a,v}=b.dataset;
  if(a=='end'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t('sure');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t('end')}},3000);return}if(on()){fresh({ph:'lobby'});after()}else S.phase='setup';return draw()}
+ if(a=='kick'&&!b.dataset.sure){b.dataset.sure=1;b.textContent=t('sureK');return}
  A[a](v);draw();
  if(a=='add')app.querySelector('.row:last-of-type input')?.focus();
  else if(document.activeElement==document.body)[...app.querySelectorAll(`[data-a="${a}"]`)].find(x=>x.dataset.v==v)?.focus({preventScroll:true})});
@@ -480,9 +492,9 @@ function tickUI(){const c=document.getElementById('clock');if(!c)return;const r=
  const u=document.getElementById('up'),x=r.left==0&&!r.endAt?t('up'):'';if(u.textContent!=x)u.textContent=x}
 setInterval(tickUI,250);
 
-function boot(){let o;try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+function boot(){try{Object.assign(O,JSON.parse(Safe.tab.getItem(SK))||{})}catch{}let o;try{o=JSON.parse(Safe.local.getItem(KEY))}catch{}
  if(o&&Array.isArray(o.players)&&V[o.phase]&&(o.phase=='setup'||o.phase=='online'||o.r))S={...S,...o};
- const h=linkCode();if(h){if(O.t&&O.r!=h){O.t=0;O.g=null}S.phase='online';O.n=O.n||S.myName||''}else if(on()&&!O.t)S.phase='setup';
+ const h=linkCode();if(h){if(O.t&&O.r!=h){O.t=0;O.g=null;O.mk=0;O.ctl=null}S.phase='online';O.n=O.n||S.myName||''}else if(on()&&!O.t)S.phase='setup';
  draw();if(on())connect()}
 // Playing on one phone without internet: sw.js keeps a copy of the game on the phone after the first visit.
 let saved=false;
@@ -490,7 +502,7 @@ function netUI(){const b=document.getElementById('goOn');if(!b)return;const up=n
  document.getElementById('netD').textContent=t(up?'onlineD':'noNet');document.getElementById('savedD').textContent=saved?t('savedD'):''}
 addEventListener('online',netUI);addEventListener('offline',netUI);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{saved=true;netUI()})}
-Look.start(app);boot();
+Safe.open(['imposter-','chhupoLook']).then(()=>{Look.start(app);boot()});
 }
 </script>
 </body>

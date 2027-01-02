@@ -6,13 +6,13 @@
 <meta name="description" content="A guessing game for 2 friends, each on their own phone. Gujarati, Hindi and English.">
 <meta property="og:title" content="Mann ni Vaat">
 <meta property="og:description" content="Tap to join, no account needed.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#2c2336">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%236d5fa8'/%3E%3Cpath d='M7 4h10a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H9a4 4 0 0 1-6-4V8a4 4 0 0 1 4-4Z' fill='%23fff'/%3E%3Ccircle cx='7' cy='18' r='1.800' fill='%23fff'/%3E%3Ccircle cx='4' cy='21' r='1.100' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Eczar:wght@700&family=Mukta+Vaani:wght@400;700&family=Mukta:wght@400;700&family=Rasa:wght@700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Only words and places. All colours of surfaces are painted by look.js, which explains why. */
 :root{color-scheme:only dark;--soft:#d3dde3;--line:#ffffff2b;--ring:#ffc65c;--hit:#a9ecc0}
@@ -84,15 +84,6 @@ dialog{border:0;border-radius:22px;background:#2b3c48;color:#fff;width:min(540px
 <main id="app"></main>
 <dialog id="dlg"></dialog>
 <script src="peerjs-1.5.5.min.js"></script>
-<script src="rules.js?v=4"></script>
-<script src="words.js?v=4"></script>
-<script src="asks.js?v=4"></script>
-<script src="text.js?v=4"></script>
-<script src="bot.js?v=4"></script>
-<script src="hints.js?v=4"></script>
-<script src="lock.js?v=4"></script>
-<script src="online.js?v=4"></script>
-<script src="look.js?v=4"></script>
-<script src="screen.js?v=4"></script>
+<script src="safe.js?v=5" data-starts="vaat" data-files="rules.js?v=5 words.js?v=5 asks.js?v=5 text.js?v=5 bot.js?v=5 hints.js?v=5 lock.js?v=5 online.js?v=5 look.js?v=5 screen.js?v=5"></script>
 </body>
 </html>

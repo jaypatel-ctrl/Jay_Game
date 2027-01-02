@@ -1,8 +1,9 @@
 // Keeps the game on the phone so one-phone play opens without internet.
 // With internet the newest files are used, so a normal push is enough. Change FILES when a file is added or renamed.
-const CACHE='chhupo-rustam-2',FILES=[
+const CACHE='chhupo-rustam-3',FILES=[
  './',
  'room.js',
+ 'safe.js',
  'look.js',
  'mqtt-5.18.1.min.js',
  'fonts/fonts.css',

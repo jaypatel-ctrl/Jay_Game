@@ -12,3 +12,7 @@ English, Gujarati and Hindi word game: https://jaypatel-ctrl.github.io/Jay_Game/
 - `mqtt-5.18.1.min.js`: [MQTT.js](https://github.com/mqttjs/MQTT.js), MIT licence in `mqtt-LICENSE.md`.
 
 The secret word reaches every phone and the screen hides it, so a player with browser developer tools could cheat.
+
+- `safe.js`: saves on the phone are encrypted (AES-256-GCM, key made and kept by the browser).
+
+The room maker can lock the room and remove players; only the room maker or the one who started a round can end it. There is no server, so this is enforced by each phone's game: someone who has the code and a changed copy could still listen. Make a new room then.

@@ -11,7 +11,6 @@ const LOOKS = {
 const PAPER = ['#ffffff', '#f7f3ea'], DARK = '#262f38', RING = '#ffc65c', KEY = 'chhupoLook';
 const WHO = ['#b0532f', '#2b7590', '#6d5fa8', '#3f7c45', '#a24a72', '#8a6a1d', '#436bab', '#22796c', '#8c4e97', '#66645f'];
 let name = 'dusk', root, cv;
-try { const k = localStorage.getItem(KEY); if (Object.hasOwn(LOOKS, k)) name = k; } catch {}
 
 // ---- drawings: [path, fill, line colour, line width, opacity]. Drawn straight on the canvas, never as image files, because a phone may repaint those. ----
 const HAT = ['#ffc52e', '#17867d', '#f26a2e', '#6b2a6e', '#f7efe0', '#2f6fb0'], SKIN = ['#c98350', '#a9643a', '#e0a672', '#8a4d2b', '#d39460'];
@@ -115,8 +114,9 @@ function now() {
 }
 let booked = 0;
 function soon() { booked ||= requestAnimationFrame(() => { booked = 0; now(); }); } // once per frame at most
-function wear(n) { if (!Object.hasOwn(LOOKS, n)) return; name = n; try { localStorage.setItem(KEY, n); } catch {} document.documentElement.style.background = document.querySelector('meta[name=theme-color]').content = LOOKS[n].bg[1]; soon(); }
+function wear(n) { if (!Object.hasOwn(LOOKS, n)) return; name = n; Safe.local.setItem(KEY, n); document.documentElement.style.background = document.querySelector('meta[name=theme-color]').content = LOOKS[n].bg[1]; soon(); }
 function start(el) {
+  const k = Safe.local.getItem(KEY); if (Object.hasOwn(LOOKS, k)) name = k;
   root = el; cv = document.getElementById('paper'); wear(name);
   new MutationObserver(soon).observe(el, { childList: true, subtree: true, characterData: true, attributes: true });
   new ResizeObserver(soon).observe(el); addEventListener('resize', soon); document.addEventListener('toggle', soon, true);

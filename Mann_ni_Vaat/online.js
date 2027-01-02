@@ -24,8 +24,8 @@ const newPeer = id => id ? new Peer(id, window.PEER_OPTS || {}) : new Peer(windo
 function leave() {
   clearTimeout(joinTimer); attempt++;
   clearTimeout(botTimer);
-  if (solo) solo = false; else if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(localStorage, 'vaatRoom', null); keep(sessionStorage, 'vaatHost', null); } else post(link, { t: 'bye' });
-  keep(sessionStorage, 'vaatJoin', null);
+  if (solo) solo = false; else if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(Safe.local, 'vaatRoom', null); keep(Safe.tab, 'vaatHost', null); } else post(link, { t: 'bye' });
+  keep(Safe.tab, 'vaatJoin', null);
   const old = peer; peer = link = null; if (old) setTimeout(() => old.destroy(), 150); // let the goodbye go out first
   roster = []; people = []; G = view = null; myId = -1; isHost = locked = false; phase = 'menu'; trouble = ''; opt = { cat: 'any' }; typed = []; past = { r: 0, cat: '', used: {} };
 }
@@ -42,7 +42,7 @@ async function createRoom(name, saved, tries = 0) { // saved: a game that was cu
     if (saved) {
       ({ roster, nextId, G, locked, opt, past } = saved); roster.forEach(r => { r.c = null; r.on = r.id === 0; r.seen = Date.now(); });
     } else { roster = [{ id: 0, name, token: '', c: null, on: true, seen: 0, seat: -1, wins: 0, friends: [] }]; nextId = 1; }
-    myId = 0; keep(sessionStorage, 'vaatHost', code); step();
+    myId = 0; keep(Safe.tab, 'vaatHost', code); step();
   });
   p.on('error', e => {
     if (mine !== attempt || phase !== 'menu') return; clearTimeout(joinTimer);
@@ -52,8 +52,8 @@ async function createRoom(name, saved, tries = 0) { // saved: a game that was cu
   p.on('connection', c => { if (mine === attempt) welcome(c, keys.base); else c.close(); });
   p.on('call', c => c.close()); // the game never uses voice or video
 }
-const savedRoom = () => { const s = kept(localStorage, 'vaatRoom'); return s && s.G?.id && s.code?.length === CODE && Date.now() - s.at < 6 * 3600e3 ? s : null; };
-function saveRoom() { if (G) keep(localStorage, 'vaatRoom', { at: Date.now(), code, nextId, G, locked, opt, past, roster: roster.map(r => ({ ...r, c: null })) }); else keep(localStorage, 'vaatRoom', null); }
+const savedRoom = () => { const s = kept(Safe.local, 'vaatRoom'); return s && s.G?.id && s.code?.length === CODE && Date.now() - s.at < 6 * 3600e3 ? s : null; };
+function saveRoom() { if (G) keep(Safe.local, 'vaatRoom', { at: Date.now(), code, nextId, G, locked, opt, past, roster: roster.map(r => ({ ...r, c: null })) }); else keep(Safe.local, 'vaatRoom', null); }
 
 const waiting = new Set(); // connections that have not joined yet
 let left = ''; // who chose to leave, shown in the lobby
@@ -141,17 +141,17 @@ const same = n => n.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
 function okNames(v) { const out = []; for (const n of Array.isArray(v) ? v.slice(0, MAX_FRIENDS) : []) { const c = clean(n, 20); if (c && !out.some(o => same(o) === same(c))) out.push(c); } return out; }
 const allFriends = list => list.flatMap(p => p.friends).filter((n, i, a) => a.findIndex(o => same(o) === same(n)) === i);
 function setFriends(list) {
-  typed = okNames(list); if (typed.length) keep(localStorage, 'vaatFriends', typed); // on this phone only, offered again next time
+  typed = okNames(list); if (typed.length) keep(Safe.local, 'vaatFriends', typed); // on this phone only, offered again next time
   if (isHost) { roster[0].friends = typed; step(); } else post(link, { t: 'names', v: typed });
 }
 
 // ---- guest: join a room, and come back after a dropped connection ----
 function joinRoom(name, room) {
-  leave(); code = room; joinStart = Date.now(); keep(sessionStorage, 'vaatJoin', { name, code }); dial(name);
+  leave(); code = room; joinStart = Date.now(); keep(Safe.tab, 'vaatJoin', { name, code }); dial(name);
 }
 function seatToken() { // lets a player come back to the same cards; a new one for every room, so one host cannot use it in another room
-  let s = kept(localStorage, 'vaatSeat');
-  if (s?.code !== code) keep(localStorage, 'vaatSeat', s = { code, token: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') });
+  let s = kept(Safe.local, 'vaatSeat');
+  if (s?.code !== code) keep(Safe.local, 'vaatSeat', s = { code, token: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') });
   return s.token;
 }
 async function dial(name) {
@@ -212,14 +212,14 @@ function hear(m) {
 
 // ---- guest: this phone keeps its own secret ----
 let done = ''; // the last step done by itself, so it is not done twice
-const own = () => kept(localStorage, 'vaatMine'); // { id: the round, s: my secret, salt, com: the room maker's fingerprint }
+const own = () => kept(Safe.local, 'vaatMine'); // { id: the round, s: my secret, salt, com: the room maker's fingerprint }
 function mySecret(v) { const m = own(); if (m?.id === v.id && okSecret(v, m.s)) v.sec[v.me] = m.s; }
 async function duty(v) { // what this phone does without asking the player
   if (v.me !== 1 || v.ph === 'end') { if (v.ph === 'end') checkMaker(v); return; }
   const key = v.id + v.n; if (done === key || !['seal', 'check', 'open'].includes(v.ph)) return; done = key;
   let m = own(); const act = (k, x) => post(link, { t: 'act', k, v: x, r: v.r, n: v.n });
   if (v.ph === 'seal') {
-    if (m?.id !== v.id) keep(localStorage, 'vaatMine', m = { id: v.id, s: pickSecret(v.cat, v.kind, v.friends, past), salt: hex(random(16)), com: v.com });
+    if (m?.id !== v.id) keep(Safe.local, 'vaatMine', m = { id: v.id, s: pickSecret(v.cat, v.kind, v.friends, past), salt: hex(random(16)), com: v.com });
     act('seal', await fingerprint(v.id, 1, m.s, m.salt));
   } else if (m?.id !== v.id) return; // the secret is gone: only a new round helps
   else if (v.ph === 'check') act('check', v.log[v.log.length - 1].v === m.s ? 1 : 0);

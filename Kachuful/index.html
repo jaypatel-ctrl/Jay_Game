@@ -6,13 +6,13 @@
 <meta name="description" content="The card game Kachuful (Judgement) for 2 to 10 friends, each on their own phone. Gujarati, Hindi and English.">
 <meta property="og:title" content="કાચુફૂલ · Kachuful">
 <meta property="og:description" content="રમવા માટે લિંક ખોલો. ખાતાની જરૂર નથી. Tap to join, no account needed.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1f2e3a">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23a8321f'/%3E%3Cpath d='M12 3C9 7 4 9.500 4 14a4 4 0 0 0 7 2.600C11 19 10 20.500 9 21h6c-1-.5-2-2-2-4.400A4 4 0 0 0 20 14c0-4.500-5-7-8-11Z' fill='%23f7ecd6'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Eczar:wght@700&family=Mukta+Vaani:wght@400;700&family=Mukta:wght@400;700&family=Rasa:wght@700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Only words and places. All colours of surfaces are painted by look.js, which explains why. */
 :root{color-scheme:only dark;--soft:#d3dde3;--line:#ffffff2b;--ring:#ffc65c;--hit:#a9ecc0}
@@ -96,10 +96,6 @@ dialog{border:0;border-radius:22px;background:#2b3c48;color:#fff;width:min(540px
 <main id="app"></main>
 <dialog id="dlg"></dialog>
 <script src="peerjs-1.5.5.min.js"></script>
-<script src="rules.js?v=6"></script>
-<script src="text.js?v=6"></script>
-<script src="online.js?v=6"></script>
-<script src="look.js?v=6"></script>
-<script src="screen.js?v=6"></script>
+<script src="safe.js?v=7" data-starts="kachuful" data-files="rules.js?v=7 text.js?v=7 online.js?v=7 look.js?v=7 screen.js?v=7"></script>
 </body>
 </html>

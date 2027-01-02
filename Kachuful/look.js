@@ -9,7 +9,7 @@ const LOOKS = {
 };
 const PAPER = ['#ffffff', '#f3eee4'], DARK = '#262f38', RING = '#ffc65c', RED = '#b8433a';
 const WHO = ['#b0532f', '#2b7590', '#6d5fa8', '#3f7c45', '#a24a72', '#8a6a1d', '#436bab', '#22796c', '#8c4e97', '#66645f'];
-let look = kept(localStorage, 'kachufulLook'); if (!Object.hasOwn(LOOKS, look)) look = 'dusk';
+let look = kept(Safe.local, 'kachufulLook'); if (!Object.hasOwn(LOOKS, look)) look = 'dusk';
 const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], INK = ['#2b3440', '#c0453b'];
 const SUITS = [ // drawn in a 24 x 24 square
   'M12 2C9 6.500 3 9.500 3 14.500a4.500 4.500 0 0 0 8 2.800C10.900 19.500 10 21 8.500 22h7c-1.500-1-2.400-2.500-2.500-4.700a4.500 4.500 0 0 0 8-2.800C21 9.500 15 6.500 12 2Z',

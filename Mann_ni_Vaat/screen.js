@@ -1,6 +1,6 @@
 // Everything on the screen. It is drawn again from scratch after each change.
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-let lang = T[kept(localStorage, 'vaatLang2')] ? kept(localStorage, 'vaatLang2') : 'en', sound = kept(localStorage, 'vaatSound') !== 0;
+let lang = T[kept(Safe.local, 'vaatLang2')] ? kept(Safe.local, 'vaatLang2') : 'en', sound = kept(Safe.local, 'vaatSound') !== 0;
 let page = 'home', note = '', busy = false, sent = false, sureId = -1, copied = false, audio = null;
 let allAsks = false, ready = -1, puzzled = false, hidden = false, sheet = '', sure = null; // chosen ready-made question, own secret covered, which dialog is open, guess waiting for the second tap
 const fields = { name: '', code: '', q: '', amount: '', friend: '', find: '', gAmount: '', said: '' }; // what has been typed, kept while the page is drawn again
@@ -26,9 +26,9 @@ const secretName = (g, v) => v === -1 ? '…' : g.cat === 'money' ? rupees(v) : 
 const question = (g, q) => q.op === 'text' ? q.s : q.op === 'hint' ? '💡 ' + hintsFor(g)[q.i].text[lang] : q.op === 'ready' ? readyFor(g.cat, g.kind)[q.i][lang] : t(q.op + 'Q', rupees(q.v));
 
 function goHome(why = '', to = 'home') { page = invited ? 'join' : to; note = why; busy = false; if (dlg.open) dlg.close(); draw(); }
-function setLang(l) { lang = l; keep(localStorage, 'vaatLang2', l); document.documentElement.lang = l; draw(); if (dlg.open) fillSheet(); }
+function setLang(l) { lang = l; keep(Safe.local, 'vaatLang2', l); document.documentElement.lang = l; draw(); if (dlg.open) fillSheet(); }
 const langs = () => h('div', { class: 'langs' }, [['en', 'En'], ['gu', 'ગુ'], ['hi', 'हि']].map(([l, s]) => btn(s, () => setLang(l), '', { 'aria-pressed': String(l === lang), 'aria-label': { gu: 'ગુજરાતી', hi: 'हिन्दी', en: 'English' }[l] })));
-const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(localStorage, 'vaatLook', l); draw(); if (dlg.open) fillSheet(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
+const looks = () => h('div', { class: 'looks', role: 'group', 'aria-label': t('look') }, h('span', null, t('look')), Object.keys(LOOKS).map((l, i) => btn('', () => { wear(l); keep(Safe.local, 'vaatLook', l); draw(); if (dlg.open) fillSheet(); }, '', { 'data-look': l, 'aria-pressed': String(l === look), 'aria-label': t('look') + ' ' + (i + 1) })));
 const howTo = () => h('details', { class: 'box' }, h('summary', null, t('how')), h('ul', null, T[lang].rules.map(r => h('li', null, r))));
 const enter = go => e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
 const field = (key, props) => h('label', null, t(key), h('input', { 'data-f': key, value: fields[key], autocomplete: 'off', oninput: e => fields[key] = e.target.value, onkeydown: enter(() => app.querySelector('.go')?.click()), ...props }));
@@ -78,7 +78,7 @@ function lobby() {
     looks(), howTo()];
 }
 function gang(names) {
-  const old = okNames(kept(localStorage, 'vaatFriends')), addName = () => { const more = fields.friend.split(/[,\n،]/); fields.friend = ''; setFriends([...typed, ...more]); draw(); app.querySelector('[data-f=friend]')?.focus(); };
+  const old = okNames(kept(Safe.local, 'vaatFriends')), addName = () => { const more = fields.friend.split(/[,\n،]/); fields.friend = ''; setFriends([...typed, ...more]); draw(); app.querySelector('[data-f=friend]')?.focus(); };
   return h('div', { class: 'box stack' }, h('b', null, '👨‍👩‍👧 ' + t('gang') + (names.length ? ' (' + names.length + ')' : '')), h('p', { class: 'soft' }, opt.cat === 'any' ? t('gangAny') : t('gangHow', MIN_FRIENDS)),
     h('div', { class: 'row' }, h('input', { 'data-f': 'friend', value: fields.friend, maxlength: 200, placeholder: t('gangHint'), 'aria-label': t('gangHint'), autocomplete: 'off', enterkeyhint: 'done', oninput: e => fields.friend = e.target.value, onkeydown: enter(addName) }), btn(t('add'), addName, 'gold')),
     !typed.length && old.length > 0 && btn(t('last'), () => { setFriends(old); draw(); }),
@@ -180,7 +180,7 @@ function ending() {
 function openSheet(which) { sheet = which; sure = null; fields.find = fields.gAmount = ''; if (!dlg.open) dlg.showModal(); fillSheet(); dlg.scrollTop = 0; }
 function fillSheet() { dlg.replaceChildren(h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'stack' }, sheet === 'guess' ? guessing() : menu())); paint(); }
 function menu() {
-  return [h('h2', null, t('menu')), btn(t('sound') + ': ' + t(sound ? 'on' : 'off'), () => { sound = !sound; keep(localStorage, 'vaatSound', bit(sound)); fillSheet(); }), langs(), looks(), howTo(),
+  return [h('h2', null, t('menu')), btn(t('sound') + ': ' + t(sound ? 'on' : 'off'), () => { sound = !sound; keep(Safe.local, 'vaatSound', bit(sound)); fillSheet(); }), langs(), looks(), howTo(),
     isHost && btn(t('change'), () => { dlg.close(); toLobby(); }), leaveBtn(), btn(t('close'), () => dlg.close(), 'go')];
 }
 function guessing() {
@@ -223,7 +223,7 @@ document.addEventListener('visibilitychange', stayAwake);
 
 document.documentElement.lang = lang;
 { // a page that was reloaded in the middle of a game goes straight back to it
-  const saved = savedRoom(), mine = kept(sessionStorage, 'vaatHost'), joined = kept(sessionStorage, 'vaatJoin');
+  const saved = savedRoom(), mine = kept(Safe.tab, 'vaatHost'), joined = kept(Safe.tab, 'vaatJoin');
   page = invited ? 'join' : 'home';
   if (!invited && saved && mine === saved.code) { busy = true; page = 'make'; note = 'making'; createRoom('', saved); }
   else if (joined && /^[A-Z]{10}$/.test(joined.code) && (!invited || invited === joined.code)) { busy = true; page = 'join'; note = 'joining'; fields.name = clean(joined.name); fields.code = joined.code; joinRoom(fields.name, joined.code); }

@@ -9,7 +9,7 @@ const LOOKS = {
 };
 const PAPER = ['#ffffff', '#f3eee4'], DARK = '#262f38', RING = '#ffc65c', RED = '#b8433a';
 const WHO = ['#b0532f', '#2b7590', '#6d5fa8', '#3f7c45', '#a24a72', '#8a6a1d', '#436bab', '#22796c', '#8c4e97', '#66645f'];
-let look = kept(localStorage, 'vaatLook'); if (!Object.hasOwn(LOOKS, look)) look = 'plum';
+let look = kept(Safe.local, 'vaatLook'); if (!Object.hasOwn(LOOKS, look)) look = 'plum';
 
 // ---- the painter ----
 function shape(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); }

@@ -22,8 +22,8 @@ const newPeer = id => id ? new Peer(id, window.PEER_OPTS || {}) : new Peer(windo
 
 function leave() {
   clearTimeout(joinTimer); clearTimeout(stepTimer); attempt++;
-  if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(localStorage, 'kachufulRoom', null); keep(sessionStorage, 'kachufulHost', null); } else post(link, { t: 'bye' });
-  keep(sessionStorage, 'kachufulJoin', null);
+  if (isHost) { for (const r of roster) post(r.c, { t: 'bye' }); keep(Safe.local, 'kachufulRoom', null); keep(Safe.tab, 'kachufulHost', null); } else post(link, { t: 'bye' });
+  keep(Safe.tab, 'kachufulJoin', null);
   const old = peer; peer = link = null; if (old) setTimeout(() => old.destroy(), 150); // let the goodbye go out first
   roster = []; people = []; G = view = null; myId = -1; isHost = locked = false; phase = 'menu'; trouble = '';
 }
@@ -39,7 +39,7 @@ function createRoom(name, saved, tries = 0) { // saved: a game that was cut off 
     if (saved) {
       ({ roster, nextId, G, locked, opt } = saved); roster.forEach(r => { r.c = null; r.on = !!r.bot || r.id === 0; r.seen = Date.now(); });
     } else { roster = [{ id: 0, name, token: '', c: null, on: true, seen: 0, seat: -1 }]; nextId = 1; }
-    myId = 0; keep(sessionStorage, 'kachufulHost', code); step();
+    myId = 0; keep(Safe.tab, 'kachufulHost', code); step();
   });
   p.on('error', e => {
     if (mine !== attempt || phase !== 'menu') return; clearTimeout(joinTimer);
@@ -49,8 +49,8 @@ function createRoom(name, saved, tries = 0) { // saved: a game that was cut off 
   p.on('connection', c => { if (mine === attempt) welcome(c); else c.close(); });
   p.on('call', c => c.close()); // the game never uses voice or video
 }
-const savedRoom = () => { const s = kept(localStorage, 'kachufulRoom'); return s && s.G && Date.now() - s.at < 6 * 3600e3 ? s : null; };
-function saveRoom() { if (G) keep(localStorage, 'kachufulRoom', { at: Date.now(), code, nextId, G, locked, opt, roster: roster.map(r => ({ ...r, c: null })) }); else keep(localStorage, 'kachufulRoom', null); }
+const savedRoom = () => { const s = kept(Safe.local, 'kachufulRoom'); return s && s.G && Date.now() - s.at < 6 * 3600e3 ? s : null; };
+function saveRoom() { if (G) keep(Safe.local, 'kachufulRoom', { at: Date.now(), code, nextId, G, locked, opt, roster: roster.map(r => ({ ...r, c: null })) }); else keep(Safe.local, 'kachufulRoom', null); }
 
 const waiting = new Set(); // connections that have not joined yet
 function welcome(c) {
@@ -136,11 +136,11 @@ function step() { // after every change: tell everyone, save, and plan what happ
 
 // ---- guest: join a room, and come back after a dropped connection ----
 function joinRoom(name, room) {
-  leave(); code = room; joinStart = Date.now(); keep(sessionStorage, 'kachufulJoin', { name, code }); dial(name);
+  leave(); code = room; joinStart = Date.now(); keep(Safe.tab, 'kachufulJoin', { name, code }); dial(name);
 }
 function seatToken() { // lets a player come back to the same cards; a new one for every room, so one host cannot use it in another room
-  let s = kept(localStorage, 'kachufulSeat');
-  if (s?.code !== code) keep(localStorage, 'kachufulSeat', s = { code, token: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') });
+  let s = kept(Safe.local, 'kachufulSeat');
+  if (s?.code !== code) keep(Safe.local, 'kachufulSeat', s = { code, token: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') });
   return s.token;
 }
 function dial(name) {

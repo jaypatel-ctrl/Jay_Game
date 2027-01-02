@@ -18,3 +18,6 @@ Each player gets a secret from the same category. They take turns asking yes/no 
 - `peerjs-1.5.5.min.js`: PeerJS (MIT licence in `peerjs-LICENSE.txt`).
 
 Each phone picks its own secret and sends only a SHA-256 fingerprint of it, so not even the room maker can look; both are opened and checked at the end. Everything between the phones is encrypted with AES-256-GCM on top of WebRTC's own encryption. Not protected: whoever gets the invite link before the friend can join, the two phones can find each other's IP address, and the page itself is as safe as this repository and GitHub Pages. Friends' names typed for "Our gang" go only to the two phones in the room, and stay on the phone that typed them for next time.
+
+- `safe.js`: saves on the phone are encrypted (AES-256-GCM, key made and kept by the browser). It also starts the other files, listed in `data-files` in `index.html`; a new file goes in that list.
+- `fonts/`: the fonts, Open Font License, so the page asks nothing of Google.
