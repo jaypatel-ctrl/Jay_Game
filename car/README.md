@@ -13,3 +13,4 @@ A 3D drive up a 3 km mountain road, in five locations (Manali, Gulmarg, Saputara
 - `src/sound.js`: engine, tyres, and the radio. The four songs are our own, written as sargam in `SONGS`. Players can add songs from their phone; those stay in that browser (IndexedDB) and are never sent anywhere. Do not add film songs here: they are copyrighted.
 - Jay's wish (29 December): no messages over the road. A slide shows on the steering wheel, a hit on the car's bar.
 - `src/main.js`: weather, camera, touch, menus. If the phone is slow the picture gets simpler by itself. Open with `#test` to get `window.test`.
+- `src/boot.js`, `src/safe.js`: stars, best times and choices are saved encrypted (AES-256-GCM, key made and kept by the browser). Songs that players add are kept as they are.

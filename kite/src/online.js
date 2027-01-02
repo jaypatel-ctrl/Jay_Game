@@ -1,13 +1,13 @@
 // Online rooms. Phones connect to the room maker's phone (the host) with PeerJS (WebRTC), the same way the snow and Kachuful games do.
 // Each phone flies its own kite, so a pull has no delay. The host judges the pech, flies the computer kites, and keeps time and points.
-import { Peer } from 'peerjs';
+import { Peer } from 'peerjs'; import { Safe } from './safe.js';
 import { MIN, BACK, MAX as FAR } from './rules.js';
 const PREFIX = 'pol3d1-', SEATS = 6, SEND = 1 / 15, GONE = 90000, GIVE_UP = 90000; // raise the number in PREFIX when old and new copies can no longer play together. ms: player is removed, stop trying to join
 const HOME = [0, -17, 17, -31, 31, 8]; // degrees: where in the sky each player's kite likes to stand
 const lim = (v, a, b) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a, r2 = v => Math.round(v * 100) / 100, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, rows = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
 export const clean = s => (typeof s === 'string' ? s : '').slice(0, 200).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14); // the last two ranges flip the direction of text
 const rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0], LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', newCode = () => Array.from({ length: 6 }, () => LETTERS[rand32() % 23]).join(''); // 148 million codes, so a stranger cannot guess one
-const newToken = () => Array.from({ length: 4 }, rand32).join('-'), token = (() => { try { return sessionStorage.kite3dId ||= newToken(); } catch { return newToken(); } })(); // lets a dropped player come back to the same points
+const newToken = () => Array.from({ length: 4 }, rand32).join('-'), token = Safe.tab.getItem('kite3dId') || newToken(); Safe.tab.setItem('kite3dId', token); // lets a dropped player come back to the same points
 export const invited = ((/[#&]r=([A-Za-z]{6})$/.exec(location.hash) || [])[1] || '').toUpperCase();
 
 let peer = null, link = null, attempt = 0, joinTimer = 0, joinStart = 0, heard = 0, sendT = 0, kites = 8, match = null, me = null, ui = null, waiting = new Set();
@@ -20,6 +20,7 @@ const post = (c, m) => { try { if (c?.open) c.send(m); } catch {} }, slow = c =>
 const tell = m => post(link, m), tellAll = m => { for (const r of roster) if (r.c) post(r.c, m); }, newPeer = id => id ? new Peer(id, window.PEER_OPTS || {}) : new Peer(window.PEER_OPTS || {});
 export function leave() {
   clearTimeout(joinTimer); attempt++; if (net.host) tellAll({ t: 'bye' }); else tell({ t: 'bye' });
+  if (net.host) { Safe.local.removeItem('kite3dRoom'); Safe.tab.removeItem('kite3dHost'); }
   const old = peer; peer = link = null; if (old) setTimeout(() => old.destroy(), 150); // let the goodbye go out first
   roster = []; match = null; Object.assign(net, { phase: 'menu', host: false, slot: -1, code: '', names: {}, locked: false });
 }
@@ -31,6 +32,28 @@ export function create(who, tries = 0) {
   p.on('open', () => { if (mine !== attempt || net.phase !== 'menu') return; clearTimeout(timer); net.code = room; net.slot = 0; roster = [{ slot: 0, name: who.name, kite: who.kite, token, c: null, on: true, seen: 0 }]; toLobby(); });
   p.on('error', e => { if (mine !== attempt || net.phase !== 'menu') return; clearTimeout(timer); if (e.type === 'unavailable-id' && tries < 5) create(who, tries + 1); else fail(); });
   p.on('connection', c => { if (mine === attempt) welcome(c); else c.close(); }); p.on('call', c => c.close()); // the game never uses voice or video
+}
+// The room maker's phone keeps a copy of the room, so that the room goes on when its page was reloaded or closed by mistake.
+const KEEP = 600000; let saveT = 0; // ms: how long a closed room can be opened again
+function save() {
+  if (!net.host || net.phase === 'menu') return; saveT = performance.now(); Safe.tab.setItem('kite3dHost', net.code);
+  Safe.local.setItem('kite3dRoom', JSON.stringify({ at: Date.now(), code: net.code, locked: net.locked, me, roster: roster.map(({ slot, name, kite, token }) => ({ slot, name, kite, token })),
+    round: net.phase === 'play' && match && !match.over ? { o: round.o, left: match.left, t: match.t, people: match.players.map(p => ({ id: p.id, name: p.name, kite: p.kite, ai: p.ai ? 1 : 0, sums: [p.score, p.cuts, p.caught, p.lost, p.life] })) } : null }));
+}
+export function savedRoom() { // here: this very page was reloaded
+  try { const s = JSON.parse(Safe.local.getItem('kite3dRoom')); return s && Date.now() - s.at < KEEP && /^[A-Z]{6}$/.test(s.code) ? { ...s, here: Safe.tab.getItem('kite3dHost') === s.code } : null; } catch { return null; }
+}
+export function resume(tries = 0, s = savedRoom()) {
+  if (!s) return ui.home('રૂમ હવે રહ્યો નથી. નવો બનાવો.'); clearTimeout(joinTimer); const mine = ++attempt; peer?.destroy(); me = s.me; net.host = true; const p = peer = newPeer(PREFIX + s.code);
+  const fail = () => { if (mine !== attempt || net.phase !== 'menu') return; leave(); ui.home('રૂમ પાછો ન ખૂલ્યો. નવો બનાવો.'); }; joinTimer = setTimeout(fail, 15000);
+  p.on('error', e => { if (mine !== attempt || net.phase !== 'menu') return; clearTimeout(joinTimer); if (e.type === 'unavailable-id' && tries < 20) { p.destroy(); joinTimer = setTimeout(() => resume(tries + 1, s), 3000); } else fail(); }); // the old address can stay taken for a little while
+  p.on('open', () => {
+    if (mine !== attempt || net.phase !== 'menu') return; clearTimeout(joinTimer); net.code = s.code; net.slot = 0; net.locked = s.locked; const now = performance.now(), r = s.round;
+    roster = s.roster.map(q => ({ ...q, token: q.slot ? q.token : token, c: null, on: !q.slot, seen: now })); if (!r || r.left < 3) { net.phase = 'lobby'; return spread(); }
+    net.phase = 'play'; round = { o: r.o }; sendT = 0; match = ui.start({ ...r.o, people: r.people.map(seat), guest: false }); match.left = r.left; match.t = r.t;
+    for (const q of r.people) { const w = match.byId(q.id); [w.score, w.cuts, w.caught, w.lost, w.life] = q.sums; if (w.remote) w.still = 99; } spread();
+  });
+  p.on('connection', c => { if (mine === attempt) welcome(c); else c.close(); }); p.on('call', c => c.close());
 }
 function welcome(c) {
   if (c.serialization !== 'json' || waiting.size >= 12) { c.close(); return; }
@@ -57,9 +80,9 @@ function welcome(c) {
   });
   c.on('close', gone); c.on('error', gone);
 }
-function spread() { net.names = Object.fromEntries(roster.filter(r => r.on || net.phase === 'play').map(r => [r.slot, r.name])); tellAll({ t: 'room', names: net.names }); if (net.phase === 'lobby') ui.lobby(); } // tell everyone who is in the room
+function spread() { net.names = Object.fromEntries(roster.filter(r => r.on || net.phase === 'play').map(r => [r.slot, r.name])); tellAll({ t: 'room', names: net.names }); save(); if (net.phase === 'lobby') ui.lobby(); } // tell everyone who is in the room
 export function toLobby() { if (!net.host) return; roster = roster.filter(r => r.on); net.phase = 'lobby'; match = null; tellAll({ t: 'lobby' }); spread(); }
-export function lock() { net.locked = !net.locked; ui.lobby(); }
+export function lock() { net.locked = !net.locked; save(); ui.lobby(); }
 export function kick(slot) { // the room locks too, or the same person could walk straight back in with the code
   const r = roster.find(q => q.slot === slot), c = r?.c; if (!net.host || !slot || !r) return; net.locked = true; r.c = null; roster = roster.filter(q => q !== r);
   if (c) { post(c, { t: 'no', why: 'રૂમ બનાવનારે તમને રૂમમાંથી કાઢ્યા.' }); setTimeout(() => c.close(), 500); } spread();
@@ -98,6 +121,7 @@ function hear(m) {
   const ev = e => match.events.push(e);
   if (m.t === 'you') { if (!int(m.slot, 1, SEATS - 1)) return; clearTimeout(joinTimer); net.slot = m.slot; if (net.phase === 'menu') net.phase = 'lobby'; }
   else if (m.t === 'no') { leave(); ui.home(typeof m.why === 'string' ? m.why.slice(0, 80) : ''); }
+  else if (m.t === 'hold') link?.close(); // the room maker's page closed, perhaps only for a reload: keep trying
   else if (m.t === 'bye') { leave(); ui.home('રૂમ બનાવનારે રૂમ બંધ કર્યો.'); }
   else if (m.t === 'room') { net.names = {}; for (let s = 0; s < SEATS; s++) { const n = clean(m.names?.[s]); if (n) net.names[s] = n; } if (net.phase === 'lobby') ui.lobby(); }
   else if (m.t === 'lobby' || m.t === 'wait') { net.phase = 'lobby'; match = null; if (net.slot in net.names) ui.lobby(); }
@@ -140,11 +164,11 @@ export function relay(e) { // what happened in the round here, for the other pho
 }
 export function frame(dt) { // after every step of a round
   if (net.phase !== 'play' || !match) return; match.stale = net.lost; if ((sendT -= dt) > 0) return; sendT = SEND;
-  if (net.host) { const s = snapshot('s'); for (const r of roster) if (r.c && !slow(r.c)) post(r.c, s); } else if (!slow(link) && !match.me.wait) tell({ t: 'k', life: match.me.life, k: stateOf(match.me.k), x: match.touches() });
+  if (net.host) { if (performance.now() - saveT > 1000) save(); const s = snapshot('s'); for (const r of roster) if (r.c && !slow(r.c)) post(r.c, s); } else if (!slow(link) && !match.me.wait) tell({ t: 'k', life: match.me.life, k: stateOf(match.me.k), x: match.touches() });
 }
 setInterval(() => {
   const now = performance.now(); if (net.host && peer && !peer.destroyed && peer.disconnected && net.phase !== 'menu') peer.reconnect(); // stay findable
   if (net.host) { for (const r of roster) if (r.c && now - r.seen > GONE) r.c.close(); tellAll({ t: 'hi' }); } else tell({ t: 'hi' });
 }, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && net.host && peer?.disconnected && !peer.destroyed) peer.reconnect(); });
-addEventListener('pagehide', e => { if (!e.persisted) { if (net.host) tellAll({ t: 'bye' }); else tell({ t: 'bye' }); } });
+addEventListener('pagehide', e => { if (!e.persisted) { if (net.host) tellAll({ t: 'hold' }); else tell({ t: 'bye' }); } });

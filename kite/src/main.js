@@ -3,7 +3,7 @@ import dayBytes from '../day.webp'; import nightBytes from '../night.webp'; impo
 import rp from '../right_pos.bin'; import rn from '../right_nor.bin'; import rc from '../right_col.bin'; import ri from '../right_idx.bin';
 import op from '../open_pos.bin'; import on from '../open_nor.bin'; import oc from '../open_col.bin'; import oi from '../open_idx.bin';
 import hp from '../half_pos.bin'; import hn from '../half_nor.bin'; import hc from '../half_col.bin'; import hi from '../half_idx.bin';
-import { Sound } from './sound.js'; import { reach, STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js'; import * as online from './online.js';
+import { Sound } from './sound.js'; import { reach, STRONG, WEAK, windy, Match, newInput, newKite, gust, MIN, MAX , look } from './rules.js'; import { PATTERNS, drawPattern } from './patang.js'; import { Safe } from './safe.js'; import * as online from './online.js';
 
 const $ = id => document.getElementById(id), DEG = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const gu = n => String(n).replace(/\d/g, d => '૦૧૨૩૪૫૬૭૮૯'[d]), as = (T, b) => new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -257,7 +257,7 @@ addEventListener('keydown', e => { if (!state.on) return; if (e.key === 'ArrowDo
 addEventListener('blur', () => { touch = null; state.input.slack = 0; });
 
 // ---- three short lessons, only until you have done them once ----
-const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['aim', '🔄 ઢીલમાં પતંગ ગોળ ફરે. મોઢું જે બાજુ હોય ત્યારે ખેંચો = <b>પતંગ ત્યાં જાય</b>', 2]], keep = { get: () => { try { return localStorage.kite3dTaught25; } catch { return ''; } }, set: () => { try { localStorage.kite3dTaught25 = '1'; } catch {} } }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
+const LESSONS = [['pull', '👇 આંગળી નીચે ખસેડો = <b>ખેંચ</b>', .9], ['slack', '👆 દબાવી રાખીને આંગળી ઉપર = <b>ઢીલ</b>', 1.5], ['aim', '🔄 ઢીલમાં પતંગ ગોળ ફરે. મોઢું જે બાજુ હોય ત્યારે ખેંચો = <b>પતંગ ત્યાં જાય</b>', 2]], keep = { get: () => Safe.local.getItem('kite3dTaught25'), set: () => Safe.local.setItem('kite3dTaught25', '1') }; let lesson = 0, got = 0, tipT = 0, caughtTip = 0;
 function tip(html, secs) { $('tip').innerHTML = html; $('tip').hidden = false; tipT = secs; }
 function teach() { const l = LESSONS[lesson]; got = 0; if (l) tip(l[1], 1e9); else { keep.set(); tip('બીજાના પતંગ <b>જેટલા જ દૂર</b> જાઓ, પછી દોરી અડાડો = <b>પેચ</b><br>ઉપર હો તો ઝડપી ખેંચ, નીચે હો તો ઝડપી ઢીલ', 8); } }
 function done(what, much) { if (state.k.up < 1 || LESSONS[lesson]?.[0] !== what) return; got += much; if (got >= LESSONS[lesson][2]) { lesson++; teach(); } }
@@ -356,7 +356,7 @@ online.setup({
   },
 }, PATTERNS.length);
 pickRow('with', mode); pickRow('bots', v => bots = v);
-$('make').onclick = () => { const name = ready(); if (!name) return; busy(true); $('err').textContent = 'રૂમ બને છે…'; online.create({ name, kite: myKite }); };
+$('make').onclick = () => { const name = ready(); if (!name) return; busy(true); $('resume').hidden = true; $('err').textContent = 'રૂમ બને છે…'; online.create({ name, kite: myKite }); };
 $('join').onclick = () => { const name = ready(), room = online.invited || $('room').value.trim().toUpperCase(); if (!name) return; if (!/^[A-Z]{6}$/.test(room)) { $('err').textContent = 'મિત્રે મોકલેલો ૬ અક્ષરનો કોડ લખો'; return; } busy(true); full(); $('err').textContent = 'જોડાય છે…'; online.join({ name, kite: myKite }, room); };
 $('invite').onclick = async () => {
   const url = location.origin + location.pathname + '#r=' + net.code, text = '🪁 પતંગ લડાવવા આવો! રૂમ ' + net.code; try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
@@ -385,7 +385,8 @@ function loopFrame(now) {
   requestAnimationFrame(loopFrame); if (window.PAUSE) return; const raw = last ? (now - last) / 1000 : .016; last = now; step(Math.min(.05, raw), now / 1000); draw();
   if (raw < .2) { slowT += raw; if (++frames === 90) { if (slowT / 90 > .024 && scale > .8) { scale = Math.max(.8, scale * .82); size(); } frames = slowT = 0; } } // a slow phone gets a lighter picture
 }
-people(); loadCity().then(() => setNight(true)).then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
+function reopen() { mode(1); busy(true); $('resume').hidden = true; $('err').textContent = 'રૂમ પાછો ખૂલે છે…'; online.resume(); addEventListener('pointerdown', () => { sound.start(); awake(); }, { once: true }); } $('resume').onclick = reopen;
+people(); loadCity().then(() => setNight(true)).then(() => { $('go').disabled = false; $('go').textContent = 'ચગાવો!'; requestAnimationFrame(loopFrame); const was = net.phase === 'menu' && online.savedRoom(); if (was?.here) reopen(); else if (was && !online.invited) { mode(1); $('with').children[0].setAttribute('aria-pressed', 'false'); $('with').children[1].setAttribute('aria-pressed', 'true'); $('resume').hidden = false; } }).catch(e => { $('go').textContent = 'ફોટો ખૂલ્યો નહીં. પેજ ફરી ખોલો.'; console.error(e); });
 // A phone can keep an old copy of this page for a while. Ask for the newest version number, and open the page afresh if this copy is older. Never in the middle of a round.
 async function newest() {
   if (state.on || net.phase !== 'menu' || !location.protocol.startsWith('http')) return; try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (state.on || net.phase !== 'menu' || !/^\d{1,5}$/.test(v) || Number(v) <= Number(VERSION) || $('name').value) return;
